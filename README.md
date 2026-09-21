@@ -1,0 +1,243 @@
+# Visual Math
+
+Interactive visualizations for methods in mathematics, statistics, signal processing and
+machine learning. Everything on screen is computed for real: the fits are solved, the
+transforms are transformed, and the behaviour you see is emergent rather than drawn.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # math core unit tests
+npm run build
+```
+
+## What is here
+
+| Module | Shows |
+| --- | --- |
+| Linear maps and Ax = b | A matrix as a map between spaces of different size: tall, wide and square. Rank, image and null space, and why a system has one solution, none, or endlessly many |
+| Linear regression | Least squares, the error surface it sits at the bottom of, varying noise, weighting, and three kinds of standard error |
+| Linear regression in 3D | A fitted plane over two predictors, rotatable, with points draggable along the response axis |
+| Polynomial regression | The bias-variance tradeoff, with training and held-out error side by side |
+
+The Fourier and histogram modules were removed to be rebuilt from a different starting
+point. **Their maths is deliberately still here** — `src/core/math/fft.ts` and
+`src/core/math/fourier.ts`, with their tests — so the rebuild starts from numerics already
+pinned against NumPy. They currently have no caller. Do not delete them as dead code.
+
+## Roadmap
+
+Where this is going. Seven categories, declared in `Category` in `src/viz/types.ts`; the
+empty ones render as nothing until they have a module in them.
+
+Two rules keep twenty subjects from becoming sixty tabs:
+
+- **A module is a subject, not a picture.** Related ideas live inside one module behind
+  toggles, the way weighted least squares lives inside linear regression.
+- **Connections are stated, not implied.** Where two modules are the same idea in different
+  clothes, each says so through `seeAlso`.
+
+### Linear Algebra
+
+First, because every other area draws on it.
+
+- ~~**Linear maps and Ax = b**~~ — built. Tall, wide and square in one 3D box, with a plane
+  drawn as `z = 0` inside it so the squish and the lift are a single motion. Covers the column
+  space, the null space, rank and nullity, and existence and uniqueness of solutions.
+- **Eigenvectors and the directions left alone** — the square case on its own terms:
+  invariant lines, the determinant as an area and volume factor, complex eigenvalues as
+  rotation. `src/core/math/eigen.ts` is written and tested and currently has no caller.
+- **The row space and the left null space** — the remaining two of the four subspaces, and
+  the whole four-subspace picture. `src/core/math/svd.ts` already returns both bases.
+- **SVD and PCA** — any matrix as rotate, scale, rotate. Singular values as the scale factors,
+  rank as how many are non-zero, low-rank approximation. PCA is the same picture pointed at
+  centred data.
+- **Quadratic forms and conditioning** — `xᵀAx` as a bowl or a saddle, positive definiteness,
+  eigenvalues as the bowl's axes, condition number as how stretched it is.
+
+### Multivariable Calculus
+
+- **Scalar fields** — the surface `z = f(x, y)`, level sets, the gradient as steepest ascent,
+  directional derivatives.
+- **Vector fields** — flow and streamlines, divergence as source and sink, curl as rotation.
+- ~~**Integrals, in the plane**~~ — built. One module: double integrals, integrals along a
+  curve, work, flux, and Green's theorem in both its circulation and flux forms. Every case is
+  drawn as the continuous shape it measures — a solid, a curtain, a band along a path — with its
+  exact value from adaptive quadrature.
+- **Integrals, in space** — surface integrals, volume integrals, the divergence theorem and
+  Stokes, completing "the boundary knows the inside". Needs per-vertex colour on 3D meshes,
+  3-vector helpers, a parametric surface mesher, and equal aspect in 3D.
+- **Local approximation** — Jacobian, Hessian, second-order Taylor in two variables.
+
+### Probability
+
+- **Joint distributions** — the joint surface in 3D, marginals as the shadow cast by
+  integrating along an axis, conditionals as a slice renormalised.
+- **Covariance and the normal ellipse** — the ellipse axes are the eigenvectors of the
+  covariance matrix, the lengths the square roots of its eigenvalues. Correlation and
+  independence read straight off the picture.
+- **Sampling distributions and the central limit theorem** — the distribution of an estimate,
+  and what a standard error actually claims.
+
+### Regression
+
+Built. Still to come:
+
+- **Regularization geometry** — ridge and lasso as constraint balls, and why a corner makes
+  lasso zero a coefficient.
+
+### Classification
+
+- **Logistic regression** — the sigmoid, the decision boundary, log-odds as a linear function.
+  The missing rung between a linear model and a classifier.
+- **Linear discriminant analysis** — class means, shared covariance, the projection direction
+  that separates best.
+- **Support vector machines** — margin, support vectors, slack, and the kernel lift.
+
+### Optimization
+
+- **Gradient descent and its variants** — run on the surfaces the other categories already
+  draw. Step size, the zigzag on an ill-conditioned bowl, momentum, Nesterov, RMSProp, Adam,
+  batch against stochastic.
+- **Second-order methods** — Newton's step, and why the Hessian cures the zigzag.
+- **Constrained optimization** — Lagrange multipliers as level sets tangent to the constraint.
+
+### Signals & Systems
+
+The rebuild of what was deliberately removed, in dependency order.
+
+- **Sampling and aliasing** — Nyquist, and why a 9 Hz tone sampled at 10 Hz looks like 1 Hz.
+- **Convolution** — sliding and flipping, filtering in time, and the convolution theorem.
+- **Fourier series and transform** — rebuilt. The spectrum, Gibbs, and Fourier as a change of
+  basis.
+- **Laplace and the s-plane** — poles, zeros, region of convergence, and how pole position
+  dictates the impulse response.
+- **Transfer functions and frequency response** — Bode plots and resonance, driven by the
+  pole-zero picture.
+- **z-transform and digital filters** — the unit circle as the discrete s-plane.
+
+### The connections worth naming
+
+These are the spine of the library. Each should become a `seeAlso` link once both ends exist.
+
+| this | is the same thing as |
+| --- | --- |
+| Least squares | projection onto the column space |
+| The error surface | a quadratic form, whose conditioning is why gradient descent zigzags |
+| The covariance ellipse | the eigenvectors of a symmetric matrix, and PCA |
+| Fourier | a change of basis |
+| Convolution | the sum of two random variables |
+| Polynomial regression's extra columns | widening the column space |
+| The SVM margin | a constrained optimum via Lagrange multipliers |
+| Standard errors | a sampling distribution |
+
+## Layout
+
+```
+src/
+  core/
+    math/      pure numerics, no DOM — the layer with the tests
+    plot2d/    canvas plotting: viewport, axes, layers, hit testing
+    plot3d/    three.js rendering: scene transform, layers, orbit and drag
+    color.ts   palette and the viridis colormap
+  viz/         one folder per visualization, plus the registry
+  ui/          shell, generated control panel, readouts and tables
+```
+
+The split that matters is `core/math` against everything else. Those files are pure
+functions over plain arrays, they import nothing from React or the DOM, and they are the
+only things under test. A bug in a formula shows up in `npm test`; a bug in a picture shows
+up on screen.
+
+## Adding a visualization
+
+Create `src/viz/<your-id>/` with two files.
+
+`index.ts` declares the module. The parameters listed here become the control panel, so
+there are no sliders to wire up by hand:
+
+```ts
+import { defineViz } from '../types';
+import { View } from './View';
+
+export interface Params extends Record<string, unknown> {
+  bins: number;
+  normalise: boolean;
+}
+
+export default defineViz<Params>({
+  id: 'histogram',
+  title: 'Histogram',
+  category: 'Statistics',
+  blurb: 'One sentence saying what the reader should notice.',
+  defaults: { bins: 20, normalise: false },
+  params: [
+    { kind: 'slider', key: 'bins', label: 'bins', min: 2, max: 100, step: 1 },
+    { kind: 'toggle', key: 'normalise', label: 'normalise to density' },
+  ],
+  View,
+});
+```
+
+`View.tsx` is a pure function of those parameters. It builds an array of layer descriptors
+and hands them to `Plot2D`:
+
+```tsx
+export function View({ params }: ViewProps<Params>) {
+  const layers: Layer[] = [
+    { kind: 'bars', xs: centres, ys: counts, width: binWidth },
+  ];
+  return <Plot2D xDomain={[0, 10]} yDomain={[0, 1]} layers={layers} xLabel="x" yLabel="count" />;
+}
+```
+
+Then add one line to `src/viz/registry.ts`. The sidebar entry, the control panel, the state
+handling and the `#/histogram` deep link all follow from the module definition.
+
+Available parameter kinds: `slider`, `toggle`, `select`, `number`, `action` (a button whose
+value is a click counter). Any of them can take a `visibleWhen` predicate to appear only
+when another parameter is set, and a `group` name, which prints a heading in the panel each
+time it changes.
+
+A module should also declare `legend`, `symbols` and, where it applies, `seeAlso`. These render in the right-hand column
+as **What you see** and **Symbols**, and they are how a module explains itself: one entry
+per mark drawn on a plot, one per quantity shown in a readout or table. Both accept
+`visibleWhen`, so the key matches what is actually on screen. Write them in plain words and
+define the term — the goal is that nothing on the screen is unexplained, and that no module
+needs a paragraph of prose underneath it.
+
+`seeAlso` is a list of `{ id, why }` naming other modules this one is secretly the same as.
+It renders as **See also** under the key, and it is how the library stays a web of connected
+ideas rather than a list of separate pictures. See the connections table in the Roadmap.
+
+Available 2D layer kinds: `points` (optionally draggable), `polyline`, `function`,
+`arrow` (tip optionally draggable), `polygon`, `patches` (many polygons, one fill each),
+`segments`, `area`, `bars`, `stems`, `hline`, `vline`, `text`, `heatmap`. Adding another
+means one variant in `core/plot2d/layers.ts` and one case in `drawLayer`.
+
+For three dimensions, `Plot3D` takes the same shape of argument — domains plus layer
+descriptors — with kinds `scatter` (optionally draggable along the response axis), `plane`,
+`surface`, `sticks` and `box`. It handles orbiting, zooming, on-demand rendering and
+disposal; a module never touches three.js directly.
+
+For a dataset the reader can drag around, use `useDataset` in `src/viz/useDataset.ts`, or
+`useDataset3D` beside it. If you pass a `sigma` function for varying noise, **memoize it** —
+it is a real regeneration dependency, and an unmemoized one resamples on every render.
+
+## Testing new numerics
+
+Two kinds of test, both in `src/core/math/*.test.ts`:
+
+- **Reference values** generated with NumPy or SciPy and pasted in as constants.
+- **Invariants**, which tend to catch more: residuals orthogonal to the design matrix,
+  Parseval's identity, a transform round-tripping through its inverse, an exact fit when the
+  model has as many parameters as points.
+
+Write the invariants first. They are what stops a plausible-looking picture from being wrong.
+
+For anything that makes a claim about *uncertainty*, add a third kind: a Monte Carlo check
+that draws the data again several hundred times and compares the reported standard error
+against the spread actually observed. `src/core/math/inference.test.ts` does this, and it is
+what caught the fact that the textbook funnel picture of heteroscedasticity barely disturbs
+the classical standard errors, while noise concentrated at the ends or the middle of the
+predictor range breaks them badly in opposite directions.

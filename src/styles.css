@@ -1,0 +1,872 @@
+/*
+ * Deliberately plain. The visualizations carry the meaning, so the frame
+ * around them stays quiet: one dark ground, one accent, generous spacing.
+ */
+
+:root {
+  --bg: #12141a;
+  --panel: #1a1d26;
+  --panel-2: #20242f;
+  --line: #2b3040;
+  --text: #c7ccd8;
+  --muted: #7a8298;
+  --accent: #4fa3ff;
+  --warn: #ffb45a;
+  /* A step lighter than --line, so the scrollbar thumb reads as an affordance
+     on both the panel and the page background without shouting. */
+  --scroll-thumb: #39415a;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 196px 1fr;
+  height: 100%;
+}
+
+/* Sidebar */
+
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  padding: 12px 4px 12px 10px;
+}
+
+.brand {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 8px 12px;
+}
+
+.nav-group {
+  margin-bottom: 18px;
+}
+
+.nav-category {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 0 8px 6px;
+}
+
+.nav-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text);
+  padding: 7px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.nav-item:hover {
+  background: var(--panel-2);
+}
+
+.nav-item.active {
+  background: var(--accent);
+  color: #0b0d12;
+  font-weight: 500;
+}
+
+/*
+ * Scrollbars that take space, in every browser the app might run in.
+ *
+ * Many desktops hand Chromium *overlay* scrollbars: the thumb reserves no
+ * layout space and is painted on top of whatever is beneath it. On this app
+ * that put the thumb over the slider values in the control panel and over the
+ * secondary plots in the stage tail. `scrollbar-gutter: stable` does not help,
+ * because the spec gives a gutter only to scrollbars that already take space —
+ * measured here, it reserved 15px with classic scrollbars and 0px with overlay
+ * ones.
+ *
+ * Giving `::-webkit-scrollbar` a width is what actually settles it: Blink then
+ * lays out a real custom scrollbar beside the content, overlay mode or not.
+ * Measured both ways, this reserves 10px in each.
+ *
+ * `scrollbar-width` must NOT be set alongside it. It looks like the same idea
+ * and it is the trap here: a non-auto `scrollbar-width` disables the custom
+ * webkit scrollbar, which drops Chromium straight back to an overlay bar
+ * reserving nothing. It belongs only in the Firefox-only block below, where
+ * `::-webkit-scrollbar` does not exist to be cancelled.
+ *
+ * A new scrolling region has to be added to this list, or it silently goes
+ * back to floating its scrollbar over the content.
+ */
+
+.sidebar,
+.panel-scroll,
+.stage-scroll,
+.sheet-body {
+  overflow-y: auto;
+  /* Reserves the lane even when the region is not currently overflowing, so a
+     column does not change width as control groups are folded away. */
+  scrollbar-gutter: stable;
+}
+
+.sidebar::-webkit-scrollbar,
+.panel-scroll::-webkit-scrollbar,
+.stage-scroll::-webkit-scrollbar,
+.sheet-body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.sidebar::-webkit-scrollbar-track,
+.panel-scroll::-webkit-scrollbar-track,
+.stage-scroll::-webkit-scrollbar-track,
+.sheet-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb,
+.panel-scroll::-webkit-scrollbar-thumb,
+.stage-scroll::-webkit-scrollbar-thumb,
+.sheet-body::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 6px;
+  /* A transparent border clipped to the content box insets the thumb inside
+     its lane, so it reads as a slim pill rather than a slab against the edge. */
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover,
+.panel-scroll::-webkit-scrollbar-thumb:hover,
+.stage-scroll::-webkit-scrollbar-thumb:hover,
+.sheet-body::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: content-box;
+}
+
+/* Firefox has no `::-webkit-scrollbar` to style, and no overlay scrollbars on
+   the desktop either, so there the standard properties are both available and
+   sufficient. */
+
+@supports not selector(::-webkit-scrollbar) {
+  .sidebar,
+  .panel-scroll,
+  .stage-scroll,
+  .sheet-body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/* Main */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* One line. The blurb that used to sit under the title now opens with the rest
+   of the explanation in the key sheet, which buys the plot about 60px of
+   height on every screen. */
+
+.main-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.main-header h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.key-button {
+  flex: none;
+  font: inherit;
+  font-size: 11.5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 3px 11px;
+  cursor: pointer;
+}
+
+.key-button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/*
+ * The body does not scroll. It used to, and that was the whole trouble: the
+ * stage and the panel were two cells of one grid row, so the row grew to the
+ * height of the panel — nearly 3000px on the busiest module — and the single
+ * scrollbar dragged the plot off screen on the way to a control at the bottom.
+ *
+ * Now the row is exactly the height of the window and each region that can
+ * outgrow it scrolls inside itself. There are three such regions, all bounded:
+ * the sidebar, the panel, and the stage's tail. None of them can move the plot.
+ */
+
+.main-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+  padding: 12px 20px 14px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The plot and the numbers that read with it. Never scrolls, so the reader can
+   always see the picture and the value it is reporting at the same moment.
+   
+   No `min-height: 0` here, deliberately. A flex item's automatic minimum is its
+   content, and that is the whole protection: it carries the plot's own 340px
+   floor up to this box, so when the window is too short to hold everything the
+   tail below gives up its space first and scrolls, instead of this block
+   silently overflowing on top of it. */
+
+.stage-pinned {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /*
+   * Grows from nothing, which is what decides who wins an argument over
+   * height. Sizing both regions from their content made the split depend on
+   * the canvas height left over from the previous layout, and the tail lost
+   * badly — three secondary plots ended up sharing 114px. From a zero basis
+   * this region simply takes everything the tail has not claimed, and its own
+   * content minimum still protects the plot when the window is too short.
+   */
+  flex: 1 1 0;
+}
+
+/* Tables and secondary plots. Bounded, because the straight-line module can
+   draw three extra plots at once and they must not squeeze the main one out. */
+
+.stage-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 38%;
+  /* A rule across the top, so the boundary between what is pinned and what
+     scrolls is something the reader can see rather than discover. */
+  border-top: 1px solid var(--line);
+  /* The widest clearance of the three: a plot runs to its own edge, so there is
+     no slack here the way there is beside a slider. */
+  padding: 12px 10px 0 0;
+}
+
+/*
+ * Everything in these two columns keeps the height it asked for.
+ *
+ * Without this a secondary plot silently vanishes: `.plot2d` sets
+ * `overflow: hidden`, which makes a flex item's automatic minimum size zero,
+ * so a 190px residual panel is free to be squeezed to nothing rather than
+ * making its container scroll. The same trap catches `.equation`, which scrolls
+ * sideways for a long polynomial. Only the filling plot is allowed to flex, and
+ * it overrides this by being the more specific selector.
+ */
+
+.stage-pinned > *,
+.stage-scroll > * {
+  flex: none;
+}
+
+/* Plot */
+
+.plot2d {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.plot2d-reset {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 11px;
+  font-family: inherit;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.plot2d-reset:hover {
+  color: var(--text);
+}
+
+/* A plot told to fill takes whatever height the pinned region has left after
+   its readout and its sentences. This used to be `calc(100vh - 290px)`, where
+   the 290 was hand-measured against the old two-line header and so went stale
+   the moment the header changed. Flex asks the layout instead of guessing at
+   it. The floor is what protects the plot on a short window: once it is
+   reached the pinned region can shrink no further, so the tail below it gives
+   up its space and scrolls instead. On a laptop screen that is the difference
+   between a 300px plot and a 340px one. */
+
+.plot2d.fill {
+  /*
+   * Basis zero, not auto. With `auto` the plot's hypothetical size is whatever
+   * the canvas happens to be right now, which becomes the pinned region's
+   * automatic minimum and ratchets upward every layout pass — the tail below
+   * was being squeezed out by a plot quoting its own previous height back at
+   * the layout. From zero, the only floor is the explicit one below.
+   */
+  flex: 1 1 0;
+  min-height: 340px;
+}
+
+/* The key: what each mark is, and what each symbol means. */
+
+.explain {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.explain h2 {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 500;
+  margin: 0 0 7px;
+}
+
+.legend {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/*
+ * One grid for the whole list rather than one per row, so every definition
+ * lines up on the same column. `display: contents` on the row lets its term
+ * and description become grid items directly.
+ *
+ * The term column sizes to its longest entry but stops at 84px, past which a
+ * word like "classical" wraps instead of running into the text beside it.
+ */
+.symbols {
+  margin: 0;
+  display: grid;
+  grid-template-columns: fit-content(84px) minmax(0, 1fr);
+  gap: 7px 9px;
+  align-items: baseline;
+}
+
+.legend-row dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.legend-row dd,
+.symbol-row dd {
+  margin: 1px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.legend-row dd {
+  padding-left: 33px;
+}
+
+.swatch {
+  flex: 0 0 auto;
+}
+
+.legend-label {
+  font-weight: 500;
+}
+
+.symbol-row {
+  display: contents;
+}
+
+.symbol-row dt {
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.symbol-row dd {
+  margin: 0;
+}
+
+.see-also {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.see-also li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.see-also button {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.see-also span {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* A group heading is the button that folds its group away. */
+
+.control-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font: inherit;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  margin: 2px 0 0;
+  padding: 8px 0 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.control-group:hover {
+  color: var(--text);
+}
+
+.control-section:first-child .control-group {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.control-chevron {
+  display: inline-block;
+  font-size: 9px;
+  line-height: 1;
+  transition: transform 120ms ease;
+}
+
+.control-chevron.folded {
+  transform: rotate(-90deg);
+}
+
+/* Readouts and notes */
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.readout-item {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 6px 10px;
+  min-width: 104px;
+}
+
+.readout-item.muted {
+  opacity: 0.65;
+}
+
+.readout-label {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.readout-value {
+  display: block;
+  font: 14px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.readout-unit {
+  color: var(--muted);
+  font-size: 11px;
+  margin-left: 2px;
+}
+
+.equation {
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.section-label,
+.note {
+  color: var(--muted);
+  font-size: 12.5px;
+  max-width: 84ch;
+}
+
+.note {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.warning {
+  color: var(--warn);
+  font-size: 12.5px;
+  border: 1px solid rgba(255, 180, 90, 0.3);
+  background: rgba(255, 180, 90, 0.08);
+  border-radius: 5px;
+  padding: 8px 10px;
+}
+
+/* Tables */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.coef-table {
+  border-collapse: collapse;
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-width: 100%;
+}
+
+.coef-table th,
+.coef-table td {
+  padding: 7px 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.coef-table thead th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
+
+.coef-table tbody th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.coef-table tbody tr + tr th,
+.coef-table tbody tr + tr td {
+  border-top: 1px solid var(--line);
+}
+
+.table-caption {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 7px;
+  max-width: 84ch;
+}
+
+/* 3D plot */
+
+.plot3d-fallback {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The key sheet: what each mark is and what each symbol means, opened over the
+   page rather than stacked under the controls. The width is the point — the
+   same prose in a 280px gutter runs to roughly twice the height. */
+
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 10;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 11;
+  top: 50%;
+  left: calc(50% + 98px);
+  transform: translate(-50%, -50%);
+  width: min(760px, calc(100vw - 60px));
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sheet-body {
+  padding: 4px 16px 16px;
+}
+
+.sheet-blurb {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  max-width: 84ch;
+}
+
+/* Wide enough for two columns, so the key is a page to scan rather than a
+   ribbon to scroll. Both fall back to one when the sheet is narrow. */
+
+.sheet-body .legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px 22px;
+  align-items: start;
+}
+
+/* The symbol rows are `display: contents`, so their term and definition are
+   grid items of this element rather than of the row. Two symbols per line
+   therefore means four tracks, not two — asking for two here would only widen
+   the term column and leave one symbol per line. */
+
+.sheet-body .symbols {
+  grid-template-columns: fit-content(78px) minmax(0, 1fr) fit-content(78px) minmax(0, 1fr);
+  gap: 9px 14px;
+}
+
+@media (max-width: 820px) {
+  .sheet-body .symbols {
+    grid-template-columns: fit-content(84px) minmax(0, 1fr);
+  }
+}
+
+/* Control panel */
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  /* Right padding is 2px because the scrolling child below carries its own,
+     on the inside of the scrollbar lane. */
+  padding: 12px 2px 12px 12px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* The frame itself never scrolls; it only clips its children to the rounded
+     corners. An earlier version of this file argued against an inner scroll at
+     all, on the grounds that the bar eats a narrow column and sits on the text.
+     The first half is answered by a wider column, the second by the shared
+     scrollbar rules at the top of this file. */
+  overflow: hidden;
+}
+
+/* Only the controls scroll, so the heading and its reset link stay reachable
+   through a scroll of several hundred pixels. */
+
+.panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Clears the scrollbar lane: Chromium lays this padding out between the
+     content and the bar. */
+  padding-right: 10px;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 2px 9px 0;
+  flex: none;
+}
+
+.link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 0;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.control-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.control-value {
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.control-hint {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+.control input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.control select,
+.control input[type='number'] {
+  width: 100%;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.control-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.control-toggle input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.control button {
+  width: 100%;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.control button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Narrow windows put the panel under the stage rather than beside it. It gets
+   a bounded row with its own scroll, not the whole page: dropping it into the
+   flow below a full-height plot, which is what this rule used to do, pushed the
+   controls off screen entirely and made the original fault worse. */
+
+@media (max-width: 980px) {
+  .main-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 38%);
+  }
+
+  .sheet {
+    left: 50%;
+  }
+}
