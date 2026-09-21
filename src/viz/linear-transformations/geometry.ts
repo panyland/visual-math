@@ -1,21 +1,21 @@
 /**
  * Geometry for a linear map between spaces that need not be the same size.
  *
- * The whole module lives in one 3D box. A plane is drawn as the `z = 0` plane
- * inside that box, so `R²` and `R³` share a scene and the reader watches space
- * fall onto the plane, or the plane lift off into space, as a single motion
- * rather than as two pictures side by side.
+ * The whole module lives in one plane. A line is drawn as the x-axis, `y = 0`,
+ * inside that plane, so `R¹` and `R²` share a scene and the reader watches the
+ * plane fall onto the line, or the line lift off into the plane, as a single
+ * motion rather than as two pictures side by side.
  *
- * Everything here is pure and shape-agnostic: hand it a 3 x n matrix and it
- * gives back points in the box.
+ * Everything here is pure and shape-agnostic: hand it a 2 x n matrix and it
+ * gives back points in the plane.
  */
 
 import { type Matrix, type Vector, matVec, shape } from '../../core/math/linalg';
 
-export type Point3 = [number, number, number];
+export type Point2 = [number, number];
 
 /** The three shapes the module offers, keyed by what the reader picks. */
-export type MapShape = '3x2' | '2x3' | '3x3';
+export type MapShape = '1x2' | '2x1' | '2x2';
 
 export interface Sizes {
   /** Rows of the matrix, so the dimension of the space it maps *into*. */
@@ -25,22 +25,22 @@ export interface Sizes {
 }
 
 export const SIZES: Record<MapShape, Sizes> = {
-  '3x2': { rows: 3, cols: 2 },
-  '2x3': { rows: 2, cols: 3 },
-  '3x3': { rows: 3, cols: 3 },
+  '1x2': { rows: 1, cols: 2 },
+  '2x1': { rows: 2, cols: 1 },
+  '2x2': { rows: 2, cols: 2 },
 };
 
-/** Pad a vector out to three components, which is how `R²` enters the box. */
-export function embed3(v: Vector): Point3 {
-  return [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0];
+/** Pad a vector out to two components, which is how `R¹` enters the plane. */
+export function embed2(v: Vector): Point2 {
+  return [v[0] ?? 0, v[1] ?? 0];
 }
 
 /**
- * The 3 x n matrix that places an input vector in the box at blend `t`.
+ * The 2 x n matrix that places an input vector in the plane at blend `t`.
  *
  * At `t = 0` it is the plain inclusion, so an input sits where it started: a
- * point of the plane lies on `z = 0`, a point of space lies where it is. At
- * `t = 1` it is `A` with a row of zeros added when the output is a plane. In
+ * point of the line lies on the x-axis, a point of the plane lies where it is.
+ * At `t = 1` it is `A` with a row of zeros added when the output is a line. In
  * between it is the straight-line blend, which is a linear map at every `t` —
  * so the grid stays a grid the whole way through, and the motion never shows
  * anything a matrix could not do.
@@ -48,7 +48,7 @@ export function embed3(v: Vector): Point3 {
 export function sceneMap(a: Matrix, t: number): Matrix {
   const [rows, cols] = shape(a);
   const out: Matrix = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     const row = new Array<number>(cols).fill(0);
     for (let j = 0; j < cols; j++) {
       const included = i === j ? 1 : 0;
@@ -60,138 +60,141 @@ export function sceneMap(a: Matrix, t: number): Matrix {
   return out;
 }
 
-/** An input vector placed in the box by `e`, a 3 x n scene map. */
-export function place(e: Matrix, v: Vector): Point3 {
-  return embed3(matVec(e, v));
+/** An input vector placed in the plane by `e`, a 2 x n scene map. */
+export function place(e: Matrix, v: Vector): Point2 {
+  return embed2(matVec(e, v));
 }
 
 /**
- * The ruled lines of the input space, carried into the box by `e`.
+ * A point drawn in input coordinates — where it sits at `t = 0` — carried by `e`.
  *
- * A plane gets a full square lattice; space gets lines on its three coordinate
- * planes only, because a lattice through every point of a cube is an
- * unreadable thicket. Returned as a flat list of endpoint pairs, which is what
- * a segments layer takes. Only the endpoints need mapping: a linear map sends
- * a straight line to a straight line, so there is no curve to sample.
+ * An input from `R¹` sits on the x-axis at `t = 0`, so its second coordinate is
+ * always zero and dropping it loses nothing.
  */
-export function domainGrid(e: Matrix, extent: number, step: number): Point3[] {
+export function carry(e: Matrix, p: Point2): Point2 {
+  return place(e, p.slice(0, shape(e)[1]));
+}
+
+/**
+ * The ruled lines of the input space, carried into the plane by `e`.
+ *
+ * A plane gets a full square lattice. A line gets itself, as one segment, with
+ * a short cross-tick at every step, so the reader can see the steps stay evenly
+ * spaced wherever the line goes. The ticks are kept square to the carried line
+ * and of a fixed length, since they mark positions on it rather than being a
+ * part of the input space themselves; once the line has shrunk to a point
+ * there is nothing left to tick. Returned as a flat list of endpoint pairs,
+ * which is what a segments layer takes. Only the endpoints need mapping: a
+ * linear map sends a straight line to a straight line.
+ */
+export function domainGrid(e: Matrix, extent: number, step: number, tick = 0.07): Point2[] {
   const cols = shape(e)[1];
-  const out: Point3[] = [];
+  const out: Point2[] = [];
   const at = (...v: number[]) => place(e, v);
 
-  for (let k = -extent; k <= extent + 1e-9; k += step) {
-    if (cols === 2) {
-      out.push(at(k, -extent), at(k, extent));
-      out.push(at(-extent, k), at(extent, k));
-    } else {
-      out.push(at(k, -extent, 0), at(k, extent, 0));
-      out.push(at(-extent, k, 0), at(extent, k, 0));
-      out.push(at(k, 0, -extent), at(k, 0, extent));
-      out.push(at(-extent, 0, k), at(extent, 0, k));
-      out.push(at(0, k, -extent), at(0, k, extent));
-      out.push(at(0, -extent, k), at(0, extent, k));
+  if (cols === 1) {
+    out.push(at(-extent), at(extent));
+    const [dx, dy] = at(1);
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-9) return out;
+    const nx = (-dy / length) * tick;
+    const ny = (dx / length) * tick;
+    for (let k = -extent; k <= extent + 1e-9; k += step) {
+      const [x, y] = at(k);
+      out.push([x - nx, y - ny], [x + nx, y + ny]);
     }
+    return out;
+  }
+
+  for (let k = -extent; k <= extent + 1e-9; k += step) {
+    out.push(at(k, -extent), at(k, extent));
+    out.push(at(-extent, k), at(extent, k));
   }
   return out;
 }
 
-export interface Mesh {
-  vertices: Point3[];
-  indices: number[];
-}
-
 /**
- * The unit square, or the unit cube, carried into the box by `e`.
+ * The unit segment, or the unit square, carried into the plane by `e`, as the
+ * corners of a polygon.
  *
- * Watching it flatten is the most direct sight of rank loss there is: a solid
- * with no volume, or a patch with no area, is a map that has thrown a
+ * Watching it flatten is the most direct sight of rank loss there is: a square
+ * with no area, or a segment with no length, is a map that has thrown a
  * direction away.
  */
-export function unitShape(e: Matrix): Mesh {
+export function unitShape(e: Matrix): Point2[] {
   const cols = shape(e)[1];
-  if (cols === 2) {
-    const corners: Vector[] = [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
-    ];
-    return { vertices: corners.map((c) => place(e, c)), indices: [0, 1, 2, 0, 2, 3] };
-  }
-  const corners: Vector[] = [
-    [0, 0, 0],
-    [1, 0, 0],
-    [1, 1, 0],
-    [0, 1, 0],
-    [0, 0, 1],
-    [1, 0, 1],
-    [1, 1, 1],
-    [0, 1, 1],
-  ];
-  return {
-    vertices: corners.map((c) => place(e, c)),
-    // Two triangles per face, six faces.
-    indices: [
-      0, 1, 2, 0, 2, 3, // bottom
-      4, 6, 5, 4, 7, 6, // top
-      0, 4, 5, 0, 5, 1, // front
-      1, 5, 6, 1, 6, 2, // right
-      2, 6, 7, 2, 7, 3, // back
-      3, 7, 4, 3, 4, 0, // left
-    ],
-  };
+  const corners: Vector[] =
+    cols === 1
+      ? [[0], [1]]
+      : [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ];
+  return corners.map((c) => place(e, c));
 }
 
-export interface Flat {
-  /** Endpoint pairs, when the flat is a line. */
-  segments?: Point3[];
-  /** A filled patch, when the flat is a plane. */
-  mesh?: Mesh;
-}
+/** A subspace, or a shifted copy of one, as far as a picture of it goes. */
+export type Flat =
+  | { kind: 'point'; at: Point2 }
+  | { kind: 'line'; from: Point2; to: Point2 }
+  | { kind: 'plane'; corners: Point2[] }
+  | { kind: 'none' };
 
 /**
- * A line or a plane through `origin`, spanned by `basis`, sized to `radius`.
+ * The flat through `origin` spanned by `basis`, cut down to the square
+ * `[-bound, bound]²`.
  *
  * The same drawing serves three different objects: the image, the kernel, and
- * the set of solutions. A basis of one vector is a line, two is a patch of
- * plane, and anything else draws nothing — an empty basis is a single point,
- * and three vectors are the whole box, neither of which is worth an outline.
+ * the set of solutions. No basis vectors is a single point, one is a line, two
+ * are the whole plane, which comes back as the square itself. A line that
+ * misses the square has nothing to show and comes back as `none`.
  *
- * The basis is used at the length it arrives with rather than being
- * renormalised, so a kernel carried through the animation shrinks to a point
- * as it should instead of staying stubbornly full size.
+ * Only the direction of a line matters here, not its length. A kernel is made
+ * to shrink during the motion by clipping it in *input* coordinates and then
+ * carrying the ends, which is what the caller does.
  */
-export function flat(basis: Point3[], radius: number, origin: Point3 = [0, 0, 0]): Flat {
-  const step = (scale: number[]): Point3 => [
-    origin[0] + basis.reduce((s, b, i) => s + scale[i] * b[0], 0),
-    origin[1] + basis.reduce((s, b, i) => s + scale[i] * b[1], 0),
-    origin[2] + basis.reduce((s, b, i) => s + scale[i] * b[2], 0),
+export function flat(basis: Point2[], bound: number, origin: Point2 = [0, 0]): Flat {
+  const square: Point2[] = [
+    [-bound, -bound],
+    [bound, -bound],
+    [bound, bound],
+    [-bound, bound],
   ];
+  if (basis.length >= 2) return { kind: 'plane', corners: square };
 
-  if (basis.length === 1) return { segments: [step([-radius]), step([radius])] };
-  if (basis.length === 2) {
-    // The corners of a square patch sit at radius·√2 from the middle, so the
-    // half-widths come down by that factor to keep the patch inside the box.
-    const h = radius / Math.SQRT2;
-    return {
-      mesh: {
-        vertices: [step([-h, -h]), step([h, -h]), step([h, h]), step([-h, h])],
-        indices: [0, 1, 2, 0, 2, 3],
-      },
-    };
+  const d = basis[0];
+  if (!d || Math.hypot(d[0], d[1]) < 1e-12) return { kind: 'point', at: [origin[0], origin[1]] };
+
+  // Liang–Barsky: the parameter range of origin + s·d inside the square,
+  // narrowed one axis at a time.
+  let lo = -Infinity;
+  let hi = Infinity;
+  for (let i = 0; i < 2; i++) {
+    if (Math.abs(d[i]) < 1e-15) {
+      if (Math.abs(origin[i]) > bound) return { kind: 'none' };
+      continue;
+    }
+    const s1 = (-bound - origin[i]) / d[i];
+    const s2 = (bound - origin[i]) / d[i];
+    lo = Math.max(lo, Math.min(s1, s2));
+    hi = Math.min(hi, Math.max(s1, s2));
   }
-  return {};
+  if (!(lo < hi)) return { kind: 'none' };
+  const at = (s: number): Point2 => [origin[0] + s * d[0], origin[1] + s * d[1]];
+  return { kind: 'line', from: at(lo), to: at(hi) };
 }
 
 /**
- * The largest coordinate the picture reaches, for sizing the box.
+ * The largest coordinate the picture reaches, for sizing the view.
  *
- * The image of a box is a polytope, so its extreme points are the images of
- * the box's own corners; checking those is exact and costs nothing. Extra
+ * The image of a square is a polygon, so its extreme points are the images of
+ * the square's own corners; checking those is exact and costs nothing. Extra
  * points are folded in so a target vector placed far out still lands on
  * screen instead of off the edge.
  */
-export function reach(e: Matrix, extent: number, extra: Point3[] = []): number {
+export function reach(e: Matrix, extent: number, extra: Point2[] = []): number {
   const cols = shape(e)[1];
   let max = 1e-6;
   for (let mask = 0; mask < 1 << cols; mask++) {

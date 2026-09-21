@@ -638,15 +638,6 @@ body {
   max-width: 84ch;
 }
 
-/* 3D plot */
-
-.plot3d-fallback {
-  padding: 40px 20px;
-  text-align: center;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 /* The key sheet: what each mark is and what each symbol means, opened over the
    page rather than stacked under the controls. The width is the point — the
    same prose in a 280px gutter runs to roughly twice the height. */

@@ -2,143 +2,17 @@
  * The drawing side of the integrals module: everything the picture needs, as
  * plain data, with no React and no renderer.
  *
- * Every shape drawn is the integral itself, not an approximation to it: the
- * solid under a surface, the curtain under a curve, a band along a path as wide
- * as the integrand. Nothing is cut into pieces the reader has to add up.
+ * Every shape drawn is the integral itself, not an approximation to it: a
+ * region coloured by the integrand, a band along a path as wide as the
+ * integrand. Nothing is cut into pieces the reader has to add up.
  */
 
 import { diverging } from '../../core/color';
 import type { Curve, Point, Region } from './domains';
 import type { Field, Scalar2 } from './presets';
 
-export type Point3 = [number, number, number];
-
-export interface Mesh {
-  vertices: Point3[];
-  indices: number[];
-}
-
-/** How finely a region is triangulated for drawing. High enough that the facets read as smooth. */
-const REGION_RESOLUTION = 36;
-/** Samples along a curve for walls and bands. A multiple of 3 and 4, so polygon corners are hit. */
+/** Samples along a curve for bands. A multiple of 3 and 4, so polygon corners are hit. */
 const CURVE_SAMPLES = 240;
-
-const emptyMesh = (): Mesh => ({ vertices: [], indices: [] });
-
-/** Adds a convex polygon to a mesh as a fan. */
-function addFan(mesh: Mesh, polygon: Point3[]) {
-  if (polygon.length < 3) return;
-  const base = mesh.vertices.length;
-  mesh.vertices.push(...polygon);
-  for (let k = 1; k < polygon.length - 1; k++) mesh.indices.push(base, base + k, base + k + 1);
-}
-
-/**
- * The part of a convex polygon on one side of z = 0, with the cut made where
- * the height, interpolated linearly along an edge, crosses zero.
- */
-function clipBySign(polygon: Point3[], sign: 1 | -1): Point3[] {
-  const out: Point3[] = [];
-  for (let k = 0; k < polygon.length; k++) {
-    const a = polygon[k];
-    const b = polygon[(k + 1) % polygon.length];
-    const inA = sign * a[2] >= 0;
-    const inB = sign * b[2] >= 0;
-    if (inA) out.push(a);
-    if (inA !== inB) {
-      const t = a[2] / (a[2] - b[2]);
-      out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 0]);
-    }
-  }
-  return out;
-}
-
-/** Splits a polygon into what lies above the plane and what hangs below it. */
-function addSplit(up: Mesh, down: Mesh, polygon: Point3[]) {
-  if (polygon.some((p) => p[2] > 0)) addFan(up, clipBySign(polygon, 1));
-  if (polygon.some((p) => p[2] < 0)) addFan(down, clipBySign(polygon, -1));
-}
-
-/**
- * An upright wall standing on a path in the plane, from z = 0 up to f.
- *
- * Split by sign, cut exactly where f crosses zero, because what stands above the
- * plane adds to the integral and what hangs below takes away.
- */
-export const wall = (points: Point[], f: Scalar2) => wallOf(points, points.map(([x, y]) => f(x, y)));
-
-/** The same wall with its height given at each point, for heights that depend on more than position. */
-export function wallOf(points: Point[], h: number[]): { up: Mesh; down: Mesh } {
-  const up = emptyMesh();
-  const down = emptyMesh();
-  for (let k = 0; k < points.length - 1; k++) {
-    const [ax, ay] = points[k];
-    const [bx, by] = points[k + 1];
-    const [ha, hb] = [h[k], h[k + 1]];
-    if (!Number.isFinite(ha) || !Number.isFinite(hb)) continue;
-    for (const sign of [1, -1] as const) {
-      const mesh = sign > 0 ? up : down;
-      if (sign * ha <= 0 && sign * hb <= 0) continue;
-      let p: Point3 = [ax, ay, ha];
-      let q: Point3 = [bx, by, hb];
-      // Where f crosses zero inside the step, the wall on this side stops there.
-      if (sign * ha < 0 || sign * hb < 0) {
-        const t = ha / (ha - hb);
-        const cut: Point3 = [ax + t * (bx - ax), ay + t * (by - ay), 0];
-        if (sign * ha < 0) p = cut;
-        else q = cut;
-      }
-      addFan(mesh, [
-        [p[0], p[1], 0],
-        [q[0], q[1], 0],
-        q,
-        p,
-      ]);
-    }
-  }
-  return { up, down };
-}
-
-/**
- * The solid between the plane and z = f over a region: its curved top and the
- * wall round its edge. Its signed volume is ∬ f dA. Without `walls` only the
- * top is drawn, for when something else stands on the edge.
- */
-export function solid(region: Region, f: Scalar2, { walls = true }: { walls?: boolean } = {}): { up: Mesh; down: Mesh } {
-  const up = emptyMesh();
-  const down = emptyMesh();
-  for (const piece of region.pieces(REGION_RESOLUTION)) {
-    const lifted: Point3[] = piece.polygon.map(([x, y]) => [x, y, f(x, y)]);
-    for (let k = 0; k < piece.triangles.length; k += 3) {
-      addSplit(up, down, [lifted[piece.triangles[k]], lifted[piece.triangles[k + 1]], lifted[piece.triangles[k + 2]]]);
-    }
-  }
-  if (!walls) return { up, down };
-  const sides = wall(traceCurve(region.boundary, CURVE_SAMPLES), f);
-  return { up: merge(up, sides.up), down: merge(down, sides.down) };
-}
-
-/** The curtain hanging between a curve and the surface above it. Its signed area is ∫ f ds. */
-export const curtain = (curve: Curve, f: Scalar2) => wall(traceCurve(curve, CURVE_SAMPLES), f);
-
-/**
- * A curtain standing on a curve, as tall as F·T (`along`) or F·n (`across`).
- *
- * The flat band stood upright, with the integrand as its height instead of its
- * width. Its signed area is the work or the flux.
- */
-export function fieldCurtain(field: Field, curve: Curve, mode: BandMode): { up: Mesh; down: Mesh } {
-  const samples = sampleAlong(field, curve, mode);
-  return wallOf(
-    samples.map((s) => s.p),
-    samples.map((s) => s.g),
-  );
-}
-
-function merge(a: Mesh, b: Mesh): Mesh {
-  const base = a.vertices.length;
-  return { vertices: [...a.vertices, ...b.vertices], indices: [...a.indices, ...b.indices.map((i) => i + base)] };
-}
 
 /** Points along a curve, closing the loop for a closed one. */
 export function traceCurve(curve: Curve, samples = 160): Point[] {
@@ -191,11 +65,11 @@ interface BandSample {
   g: number;
 }
 
-/**
- * The integrand along a curve, F·T or F·n, at evenly spaced points. Shared by
- * the band and the curtain, so the flat and upright pictures read identical values.
- */
-function sampleAlong(field: Field, curve: Curve, mode: BandMode): BandSample[] {
+/** What is integrated along a curve, read at a point with its unit tangent T and right normal n. */
+type AlongIntegrand = (p: Point, T: Point, n: Point) => number;
+
+/** The integrand along a curve at evenly spaced points. */
+function sampleAlong(curve: Curve, g: AlongIntegrand): BandSample[] {
   // Sample each corner twice, once with each side's direction, so the band
   // turns the corner instead of cutting across it.
   const ts: { t: number; side: number }[] = [];
@@ -214,9 +88,7 @@ function sampleAlong(field: Field, curve: Curve, mode: BandMode): BandSample[] {
     const len = Math.hypot(dx, dy);
     const T: Point = [dx / len, dy / len];
     const n: Point = [T[1], -T[0]];
-    const [P, Q] = field.F(p[0], p[1]);
-    const dir = mode === 'along' ? T : n;
-    return { p, n, g: P * dir[0] + Q * dir[1] };
+    return { p, n, g: g(p, T, n) };
   });
 }
 
@@ -233,7 +105,29 @@ function sampleAlong(field: Field, curve: Curve, mode: BandMode): BandSample[] {
  * is `maxWidth`.
  */
 export function band(field: Field, curve: Curve, mode: BandMode, maxWidth: number): BandRun[] {
-  const samples = sampleAlong(field, curve, mode);
+  const g: AlongIntegrand = (p, T, n) => {
+    const [P, Q] = field.F(p[0], p[1]);
+    const dir = mode === 'along' ? T : n;
+    return P * dir[0] + Q * dir[1];
+  };
+  return bandOf(sampleAlong(curve, g), curve, mode, maxWidth);
+}
+
+/**
+ * A band centred on a curve, as wide as |f| at every point, in runs of one
+ * sign. Its area is a fixed multiple of ∫ |f| ds, and the signed total of the
+ * runs is ∫ f ds.
+ */
+export const scalarBand = (f: Scalar2, curve: Curve, maxWidth: number): BandRun[] =>
+  bandOf(
+    sampleAlong(curve, (p) => f(p[0], p[1])),
+    curve,
+    'along',
+    maxWidth,
+  );
+
+/** The band's outline from samples: centred on the curve (`along`) or laid on the side g points to (`across`). */
+function bandOf(samples: BandSample[], curve: Curve, mode: BandMode, maxWidth: number): BandRun[] {
   const largest = Math.max(...samples.map((s) => Math.abs(s.g)));
   if (!(largest > 1e-9)) return [];
   const scale = maxWidth / largest;

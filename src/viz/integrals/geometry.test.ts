@@ -1,102 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { fieldById, integrandById } from './presets';
-import { REGIONS, curveById, regionById, type Point } from './domains';
-import { exactDouble, exactFlux, exactScalarLine, exactWork } from './exact';
-import { band, curtain, densityPatches, fieldCurtain, quiver, solid, traceCurve, type Mesh, type Point3 } from './geometry';
+import { curveById, regionById, type Point } from './domains';
+import { band, densityPatches, quiver, scalarBand, traceCurve } from './geometry';
 
 const close = (a: number, b: number, eps = 1e-12) => expect(Math.abs(a - b)).toBeLessThan(eps);
 
-const triangles = (mesh: Mesh): Point3[][] => {
-  const out: Point3[][] = [];
-  for (let k = 0; k < mesh.indices.length; k += 3) out.push([0, 1, 2].map((o) => mesh.vertices[mesh.indices[k + o]]));
-  return out;
-};
-
-/** Volume between a mesh and the plane. Upright walls project to nothing, so only the top counts. */
-const volume = (mesh: Mesh) =>
-  triangles(mesh).reduce((s, [a, b, c]) => {
-    const projected = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
-    return s + (projected * (a[2] + b[2] + c[2])) / 3;
-  }, 0);
-
-const area = (mesh: Mesh) =>
-  triangles(mesh).reduce((s, [a, b, c]) => {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    return s + Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
-  }, 0);
-
 const shoelace = (xs: number[], ys: number[]) =>
   Math.abs(xs.reduce((s, x, i) => s + x * ys[(i + 1) % xs.length] - xs[(i + 1) % xs.length] * ys[i], 0)) / 2;
-
-describe('solid', () => {
-  for (const region of REGIONS) {
-    it(`${region.id}: its signed volume is the double integral`, () => {
-      for (const id of ['hill', 'saddle']) {
-        const f = integrandById(id).f;
-        const { up, down } = solid(region, f);
-        close(volume(up) + volume(down), exactDouble(f, region), 5e-3);
-      }
-    });
-  }
-
-  it('splits exactly at zero, so nothing orange hangs below the plane', () => {
-    const { up, down } = solid(regionById('square'), integrandById('saddle').f);
-    expect(up.vertices.every((v) => v[2] >= 0)).toBe(true);
-    expect(down.vertices.every((v) => v[2] <= 0)).toBe(true);
-    expect(Math.max(...up.indices)).toBeLessThan(up.vertices.length);
-  });
-});
-
-describe('curtain', () => {
-  it('has the area of the line integral, counting what hangs below as negative', () => {
-    for (const id of ['one', 'hill', 'saddle']) {
-      for (const cid of ['circle', 'bowed']) {
-        const f = integrandById(id).f;
-        const { up, down } = curtain(curveById(cid), f);
-        close(area(up) - area(down), exactScalarLine(f, curveById(cid)), 1e-3);
-      }
-    }
-  });
-});
-
-describe('fieldCurtain', () => {
-  const signedArea = (m: { up: Mesh; down: Mesh }) => area(m.up) - area(m.down);
-
-  it('has the area of the work, counting what hangs below as negative', () => {
-    for (const [fid, curve] of [
-      ['rotation', curveById('bowed')],
-      ['whirlpool', curveById('straight')],
-      ['whirlpool', regionById('square').boundary],
-    ] as const) {
-      const F = fieldById(fid);
-      close(signedArea(fieldCurtain(F, curve, 'along')), exactWork(F, curve), 1e-3);
-    }
-  });
-
-  it('has the area of the flux, corners included', () => {
-    for (const [fid, curve] of [
-      ['fountain', curveById('circle')],
-      ['whirlpool', curveById('straight')],
-      ['fountain', regionById('square').boundary],
-      ['uniform', regionById('triangle').boundary],
-    ] as const) {
-      const F = fieldById(fid);
-      close(signedArea(fieldCurtain(F, curve, 'across')), exactFlux(F, curve), 1e-3);
-    }
-  });
-});
-
-describe('solid without walls', () => {
-  it('keeps the same volume and has no upright faces', () => {
-    const f = fieldById('whirlpool').curl;
-    const disc = regionById('disc');
-    const bare = solid(disc, f, { walls: false });
-    const full = solid(disc, f);
-    close(volume(bare.up) + volume(bare.down), volume(full.up) + volume(full.down), 1e-12);
-    expect(area(bare.up) + area(bare.down)).toBeLessThan(area(full.up) + area(full.down));
-  });
-});
 
 describe('band', () => {
   it('is as wide as the push: a constant push round the circle is a ring of even width', () => {
@@ -126,6 +36,25 @@ describe('band', () => {
     const runs = band(fieldById('fountain'), regionById('square').boundary, 'across', 0.2);
     const corner = runs.flatMap((r) => r.xs.map((x, i): Point => [x, r.ys[i]])).some(([x, y]) => x > 1 + 1e-6 && Math.abs(y + 1) < 1e-9);
     expect(corner).toBe(true);
+  });
+});
+
+describe('scalarBand', () => {
+  it('with f = 1 round the circle is one positive ring of even width', () => {
+    const runs = scalarBand(integrandById('one').f, curveById('circle'), 0.2);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].sign).toBe(1);
+    close(shoelace(runs[0].xs, runs[0].ys), 2 * Math.PI * 0.2, 1e-3);
+  });
+
+  it('alternates sign round the circle for the saddle', () => {
+    const runs = scalarBand(integrandById('saddle').f, curveById('circle'), 0.2);
+    expect(runs).toHaveLength(4);
+    for (let k = 0; k < runs.length; k++) expect(runs[k].sign).toBe(-runs[(k + 1) % runs.length].sign);
+  });
+
+  it('is empty when f is zero', () => {
+    expect(scalarBand(() => 0, curveById('bowed'), 0.2)).toHaveLength(0);
   });
 });
 

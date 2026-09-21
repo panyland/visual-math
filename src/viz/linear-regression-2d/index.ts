@@ -179,10 +179,6 @@ export default defineViz<Params>({
       id: 'polynomial-regression',
       why: 'The same solve with more columns: x², x³ and so on alongside x.',
     },
-    {
-      id: 'linear-regression-3d',
-      why: 'The same solve with a second input, so the line becomes a plane.',
-    },
   ],
   View,
 });

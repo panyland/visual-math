@@ -3,8 +3,8 @@
  *
  * Four claims, each visible rather than asserted:
  *
- * 1. The columns of the matrix are where the input axes land, so a 3 x 2 has
- *    two arrows in space and a 2 x 3 has three arrows in a plane. Counting the
+ * 1. The columns of the matrix are where the input axes land, so a 2 x 1 has
+ *    one arrow in the plane and a 1 x 2 has two arrows on a line. Counting the
  *    arrows and counting the dimensions they span is what rank means.
  * 2. The image is everything the map can reach. When it is smaller than the
  *    output space, most targets are simply not on it, and no choice of x can
@@ -12,13 +12,14 @@
  * 3. The null space is everything crushed to zero. Playing the motion shrinks
  *    it to the origin. Anything living in it can be added to a solution for
  *    free, which is what "infinitely many solutions" looks like.
- * 4. Both spaces share one box, with a plane drawn as z = 0 inside it, so the
- *    squish and the lift are a single motion instead of two pictures.
+ * 4. Both spaces share one plane, with a line drawn as the x-axis inside it,
+ *    so the squish and the lift are a single motion instead of two pictures.
  */
 
 import { useEffect, useMemo, useRef } from 'react';
-import { Plot3D } from '../../core/plot3d/Plot3D';
-import type { Layer3D } from '../../core/plot3d/layers3d';
+import { withAlpha, palette } from '../../core/color';
+import { Plot2D } from '../../core/plot2d/Plot2D';
+import type { Layer } from '../../core/plot2d/layers';
 import { determinant, matVec, norm, vecSub, type Matrix } from '../../core/math/linalg';
 import { imageBasis, kernelBasis, pseudoSolve, rankOf, svd } from '../../core/math/svd';
 import { Readout } from '../../ui/Readout';
@@ -27,37 +28,41 @@ import type { ViewProps } from '../types';
 import type { Params } from './index';
 import {
   SIZES,
+  carry,
   domainGrid,
-  embed3,
+  embed2,
   flat,
   place,
   reach,
   reduceToRank,
   sceneMap,
   unitShape,
-  type Flat,
   type MapShape,
+  type Point2,
 } from './geometry';
 
-/**
- * How far the input grid reaches, and how finely it is ruled.
- *
- * Space gets a smaller patch than a plane does. The box is sized to hold the
- * grid, and the image of a cube under a matrix grows with every column it has,
- * so ruling space as widely as a plane would push the box out until the arrows
- * and the unit shape inside it were specks.
- */
-const EXTENT_PLANE = 1.5;
-const EXTENT_SPACE = 1;
+/** How far the input grid reaches, and how finely it is ruled. */
+const EXTENT = 2;
 const STEP = 0.5;
 
 /**
- * How far a drawn subspace runs, as a fraction of the box.
+ * The smallest half-width the view is allowed, and the largest.
  *
- * Short of the wall, because a solution set is the null space shifted off the
- * origin and would otherwise leave the box on the side it is shifted towards.
+ * The floor holds every default matrix with room to spare, so for anything of
+ * ordinary size the view does not move at all; it only grows when a matrix or
+ * a target would otherwise run off the edge.
  */
-const SUBSPACE_REACH = 0.8;
+const MIN_SPAN = 3;
+const MAX_SPAN = 9;
+
+/**
+ * How far past the view the image is drawn, in multiples of the half-width.
+ *
+ * The image does not move, so it can simply run off every edge; equal aspect
+ * widens the view sideways, and a line cut short of the wall would read as a
+ * segment rather than a line.
+ */
+const IMAGE_REACH = 4;
 
 /**
  * How far the gap may be from zero and still count as closed.
@@ -70,28 +75,27 @@ const SOLVED_TOLERANCE = 1e-8;
 export function View({ params, set }: ViewProps<Params>) {
   const {
     shape: shapeKey, t, play, dropRank,
-    a11, a12, a13, a21, a22, a23, a31, a32, a33,
-    b1, b2, b3,
-    showPlane, showGrid, showUnitShape, showColumns, showImage, showKernel, showSolution,
+    a11, a12, a21, a22,
+    b1, b2,
+    showGrid, showUnitShape, showColumns, showImage, showKernel, showSolution,
   } = params;
 
-  const { rows, cols } = SIZES[shapeKey as MapShape] ?? SIZES['2x3'];
+  const { rows, cols } = SIZES[shapeKey as MapShape] ?? SIZES['1x2'];
 
-  // One 3 x 3 block of sliders serves all three shapes, cropped to the one in
+  // One 2 x 2 block of sliders serves all three shapes, cropped to the one in
   // use, so switching shape keeps the entries the reader has already set.
   const matrix = useMemo<Matrix>(
     () =>
       [
-        [a11, a12, a13],
-        [a21, a22, a23],
-        [a31, a32, a33],
+        [a11, a12],
+        [a21, a22],
       ]
         .slice(0, rows)
         .map((row) => row.slice(0, cols)),
-    [rows, cols, a11, a12, a13, a21, a22, a23, a31, a32, a33],
+    [rows, cols, a11, a12, a21, a22],
   );
 
-  const b = useMemo(() => (rows === 2 ? [b1, b2] : [b1, b2, b3]), [rows, b1, b2, b3]);
+  const b = useMemo(() => (rows === 2 ? [b1, b2] : [b1]), [rows, b1, b2]);
 
   // One decomposition answers every question the module asks: how many
   // dimensions survive, which ones, which die, and what the best input is.
@@ -116,11 +120,13 @@ export function View({ params, set }: ViewProps<Params>) {
   const solvable = gap <= SOLVED_TOLERANCE * Math.max(1, norm(b));
 
   // Play steps t to 1 and stops. The action parameter is a click counter, so a
-  // change in it is the signal to start.
+  // rise in it is the signal to start. Reset sends it back to 0, which only
+  // resyncs the count.
   const lastPlay = useRef(play);
   useEffect(() => {
-    if (play === lastPlay.current) return;
+    const clicked = play > lastPlay.current;
     lastPlay.current = play;
+    if (!clicked) return;
     let raf = 0;
     const started = performance.now();
     const duration = 1100;
@@ -136,10 +142,13 @@ export function View({ params, set }: ViewProps<Params>) {
 
   // Collapsing a column writes back into the sliders, so the panel and the
   // picture never disagree about what the matrix is.
+  // Only a rise in the click counter drops the rank: reset sends it back to 0
+  // along with the default matrix, and that must not be collapsed again.
   const lastDrop = useRef(dropRank);
   useEffect(() => {
-    if (dropRank === lastDrop.current) return;
+    const clicked = dropRank > lastDrop.current;
     lastDrop.current = dropRank;
+    if (!clicked) return;
     const reduced = reduceToRank(matrix, rank - 1);
     const patch: Record<string, number> = {};
     for (let i = 0; i < rows; i++) {
@@ -148,126 +157,175 @@ export function View({ params, set }: ViewProps<Params>) {
     set(patch as Partial<Params>);
   }, [dropRank, matrix, rank, rows, cols, set]);
 
-  /** The 3 x n matrix that puts an input vector in the box at the current t. */
+  /** The 2 x n matrix that puts an input vector in the plane at the current t. */
   const scene = useMemo(() => sceneMap(matrix, t), [matrix, t]);
 
-  const extent = cols === 2 ? EXTENT_PLANE : EXTENT_SPACE;
-
-  // The box follows the picture, so a big matrix does not run off the edge and
-  // a small one is not lost in the middle. The grid is allowed to overrun a
-  // little, since it stands for a space that carries on past the edge anyway,
-  // but the target and the chosen input are held inside: a marker off screen is
-  // a marker nobody can read.
+  // The view follows the matrix and the target, never t, so the motion plays
+  // in a still frame. Nothing is lost by ignoring t: every point drawn is a
+  // straight-line blend between where it starts and where A sends it, and a
+  // coordinate's size along a straight line is largest at one of its ends. So
+  // the two ends of the motion bound the whole of it. The grid is allowed to
+  // overrun a little, since it stands for a space that carries on past the
+  // edge anyway, but the target and the chosen input are held inside: a marker
+  // off screen is a marker nobody can read.
   const span = useMemo(() => {
-    const markers = [embed3(b), place(scene, xHat)];
-    const fromGrid = reach(scene, extent) * 0.9;
+    const start = sceneMap(matrix, 0);
+    const end = sceneMap(matrix, 1);
+    const markers = [embed2(b), place(start, xHat), place(end, xHat)];
+    const fromGrid = Math.max(reach(start, EXTENT), reach(end, EXTENT)) * 0.9;
     const fromMarkers = Math.max(...markers.flatMap((p) => p.map(Math.abs))) * 1.1;
-    return Math.max(1.6, Math.min(9, Math.max(fromGrid, fromMarkers)));
-  }, [scene, extent, b, xHat]);
+    return Math.max(MIN_SPAN, Math.min(MAX_SPAN, Math.max(fromGrid, fromMarkers)));
+  }, [matrix, b, xHat]);
 
-  const layers = useMemo<Layer3D[]>(() => {
-    const out: Layer3D[] = [{ kind: 'box' }];
+  const layers = useMemo<Layer[]>(() => {
+    const out: Layer[] = [];
 
-    /** A line or a patch, whichever the subspace turned out to be. */
-    const pushFlat = (drawing: Flat, color: string, opacity: number) => {
-      if (drawing.segments) {
-        out.push({ kind: 'segments', points: drawing.segments, color, opacity: 0.95 });
+    const segments = (points: Point2[], color: string, width: number, opacity = 1) => {
+      const x1: number[] = [];
+      const y1: number[] = [];
+      const x2: number[] = [];
+      const y2: number[] = [];
+      for (let i = 0; i + 1 < points.length; i += 2) {
+        x1.push(points[i][0]);
+        y1.push(points[i][1]);
+        x2.push(points[i + 1][0]);
+        y2.push(points[i + 1][1]);
       }
-      if (drawing.mesh) {
-        out.push({
-          kind: 'mesh',
-          vertices: drawing.mesh.vertices,
-          indices: drawing.mesh.indices,
-          color,
-          opacity,
-          edges: true,
-        });
+      out.push({ kind: 'segments', x1, y1, x2, y2, color, width, opacity });
+    };
+    const patch = (corners: Point2[], role: keyof typeof palette, fill: number, stroke = true) => {
+      out.push({
+        kind: 'polygon',
+        xs: corners.map((c) => c[0]),
+        ys: corners.map((c) => c[1]),
+        color: withAlpha(palette[role], fill),
+        stroke: stroke ? role : 'none',
+        strokeWidth: 1.5,
+      });
+    };
+    const dot = (p: Point2, color: string, radius: number) => {
+      out.push({ kind: 'points', xs: [p[0]], ys: [p[1]], color, radius });
+    };
+
+    // When the output is a line, every arrow ends on the x-axis once the map
+    // is applied, and labels set beside each tip pile up on one another. There
+    // they are stacked instead: columns in rows below the axis, b above it.
+    const stacked = rows === 1;
+    const label = (p: Point2, text: string, color: string, row: number) => {
+      out.push({
+        kind: 'text',
+        x: p[0],
+        y: p[1],
+        text,
+        color,
+        dx: 6,
+        dy: row < 0 ? -12 : 14 + 15 * row,
+        baseline: 'middle',
+        font: '600 13px ui-monospace, SFMono-Regular, Menlo, monospace',
+      });
+    };
+
+    /**
+     * A flat of inputs, cut to the view where it starts and carried by the
+     * motion. Cutting first and carrying second is what makes it shrink: the
+     * same stretch of line is squeezed as t runs, until at t = 1 the whole of
+     * it sits on one output.
+     */
+    const pushCarried = (basis: Point2[], origin: Point2, role: keyof typeof palette, fill: number) => {
+      const drawing = flat(basis, span, origin);
+      if (drawing.kind === 'line') {
+        segments([carry(scene, drawing.from), carry(scene, drawing.to)], role, 2.5, 0.95);
+      } else if (drawing.kind === 'plane') {
+        patch(drawing.corners.map((c) => carry(scene, c)), role, fill);
       }
     };
 
-    // The flat plane goes down first: it is scenery, and everything else sits
-    // on or above it.
-    if (showPlane && rows + cols === 5) {
-      out.push({ kind: 'plane', a: 0, b: 0, c: 0, color: 'neutral', opacity: 0.07 });
-    }
+    const imageFlat = flat(analysis.image.map(embed2), IMAGE_REACH * span);
+
+    // A whole-plane image is a wash under everything else; it is where the
+    // input space is heading, so it is drawn at full size from the start.
+    if (showImage && imageFlat.kind === 'plane') patch(imageFlat.corners, 'reference', 0.07, false);
 
     if (showGrid) {
-      out.push({
-        kind: 'segments',
-        points: domainGrid(scene, extent, STEP),
-        color: 'neutral',
-        opacity: 0.4,
-      });
+      segments(domainGrid(scene, EXTENT, STEP, 0.025 * span), 'neutral', cols === 1 ? 1.5 : 1, 0.4);
     }
 
-    // The image is where the input space is heading, so it is drawn at full
-    // size from the start rather than growing with t.
-    if (showImage) pushFlat(flat(analysis.image.map(embed3), SUBSPACE_REACH * span), 'reference', 0.15);
+    if (showImage && imageFlat.kind === 'line') segments([imageFlat.from, imageFlat.to], 'reference', 2, 0.9);
+    if (showImage && imageFlat.kind === 'point') dot(imageFlat.at, 'reference', 5);
 
     // The null space rides along with the motion, which is the point of it:
     // by t = 1 it has shrunk to the single point at the origin.
-    if (showKernel) {
-      pushFlat(flat(kernel.map((k) => place(scene, k)), SUBSPACE_REACH * span), 'data', 0.13);
-    }
+    const kernelIn = kernel.map(embed2);
+    if (showKernel) pushCarried(kernelIn, [0, 0], 'data', 0.12);
 
     if (showUnitShape) {
       const shape = unitShape(scene);
-      out.push({
-        kind: 'mesh',
-        vertices: shape.vertices,
-        indices: shape.indices,
-        color: 'secondary',
-        opacity: 0.13,
-        edges: true,
-      });
+      // The unit segment lies under the first column arrow by definition, so
+      // it is drawn as a broad translucent band the arrow runs along.
+      if (cols === 1) segments(shape, 'secondary', 7, 0.4);
+      else patch(shape, 'secondary', 0.16);
     }
 
     if (showColumns) {
       for (let j = 0; j < cols; j++) {
+        const tip: Point2 = [scene[0][j], scene[1][j]];
         out.push({
           kind: 'arrow',
-          to: [scene[0][j], scene[1][j], scene[2][j]],
+          x1: 0,
+          y1: 0,
+          x2: tip[0],
+          y2: tip[1],
           color: 'fit',
-          radius: 0.016,
-          label: `col ${j + 1}`,
+          width: 2.5,
+          label: stacked ? undefined : `col ${j + 1}`,
         });
+        if (stacked) label(tip, `col ${j + 1}`, 'fit', j);
       }
     }
 
     if (showSolution) {
-      out.push({ kind: 'arrow', to: embed3(b), color: 'highlight', radius: 0.012, label: 'b' });
+      // Every x with Ax = b, carried by the motion. At t = 1 the whole set has
+      // arrived at one point, which is the output they all share.
+      pushCarried(kernelIn, embed2(xHat), 'highlight', 0.1);
 
+      const target = embed2(b);
       if (!solvable) {
         // The shortfall, from the nearest point the map can actually produce
         // to the one that was asked for. Drawn as an arrow rather than a line
-        // because a one-pixel segment is the easiest thing on screen to miss,
-        // and this is the thing least squares is named after.
-        const closest = embed3(analysis.closest);
-        out.push({ kind: 'arrow', from: closest, to: embed3(b), color: 'residual', radius: 0.009 });
+        // because a thin segment is the easiest thing on screen to miss, and
+        // this is the thing least squares is named after.
+        const closest = embed2(analysis.closest);
         out.push({
-          kind: 'scatter',
-          xs: [closest[0]], ys: [closest[1]], zs: [closest[2]],
-          color: 'reference',
-          radius: 0.032,
+          kind: 'arrow',
+          x1: closest[0],
+          y1: closest[1],
+          x2: target[0],
+          y2: target[1],
+          color: 'residual',
+          width: 2,
+          head: 9,
         });
+        dot(closest, 'reference', 5);
       }
 
-      // Every x with Ax = b, carried by the motion. At t = 1 the whole set has
-      // arrived at one point, which is the output they all share.
-      const here = place(scene, xHat);
       out.push({
-        kind: 'scatter',
-        xs: [here[0]], ys: [here[1]], zs: [here[2]],
+        kind: 'arrow',
+        x1: 0,
+        y1: 0,
+        x2: target[0],
+        y2: target[1],
         color: 'highlight',
-        radius: 0.042,
+        width: 2,
+        label: stacked ? undefined : 'b',
       });
-      pushFlat(flat(kernel.map((k) => place(scene, k)), SUBSPACE_REACH * span, here), 'highlight', 0.13);
+      if (stacked) label(target, 'b', 'highlight', -1);
+      dot(place(scene, xHat), 'highlight', 6);
     }
 
     return out;
   }, [
-    analysis, kernel, xHat, b, scene, span, extent, rows, cols, solvable,
-    showPlane, showGrid, showUnitShape, showColumns, showImage, showKernel, showSolution,
+    analysis, kernel, xHat, b, scene, span, rows, cols, solvable,
+    showGrid, showUnitShape, showColumns, showImage, showKernel, showSolution,
   ]);
 
   const domain: [number, number] = [-span, span];
@@ -280,20 +338,19 @@ export function View({ params, set }: ViewProps<Params>) {
       ? `A ${rows} × ${cols} map reads more input directions than it can write output ones, so at least one is always crushed to zero. An under-determined system that is solvable at all is solvable in infinitely many ways.`
       : rows > cols
         ? `A ${rows} × ${cols} map can never fill the space it lands in: its image is at most ${cols}-dimensional. That is why an over-determined system usually has no solution at all, and why least squares exists.`
-        : 'A square map fills space exactly when its rank is full. Drop the rank and both failures appear together: most targets become unreachable, and the reachable ones gain a whole line of solutions.';
+        : 'A square map fills the plane exactly when its rank is full. Drop the rank and both failures appear together: most targets become unreachable, and the reachable ones gain a whole line of solutions.';
 
   return (
     <Stage
       pinned={
         <>
-          <Plot3D
+          <Plot2D
             xDomain={domain}
             yDomain={domain}
-            zDomain={domain}
             layers={layers}
+            equalAspect
             xLabel="x"
             yLabel="y"
-            zLabel="z"
             height="fill"
           />
 
@@ -320,7 +377,7 @@ export function View({ params, set }: ViewProps<Params>) {
 
           <div className="note">
             {!solvable
-              ? `No solution. The target b sits off the image by ${gap.toFixed(3)}, and no choice of x closes that gap — the pink segment is what is left over. The marked x̂ is the least-squares answer: the input whose output comes closest.`
+              ? `No solution. The target b sits off the image by ${gap.toFixed(3)}, and no choice of x closes that gap — the pink arrow is what is left over. The marked x̂ is the least-squares answer: the input whose output comes closest.`
               : nullity === 0
                 ? 'Exactly one solution. Every input direction survives the map, so nothing can be added to x̂ without changing the output.'
                 : `Infinitely many solutions: a whole ${nullity === 1 ? 'line' : 'plane'} of them, drawn through x̂. Any amount of a null space direction can be added and the output does not notice, because that direction maps to zero.`}

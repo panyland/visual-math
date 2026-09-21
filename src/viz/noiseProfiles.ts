@@ -1,7 +1,7 @@
 /**
  * Named shapes for how the error spread varies across the predictor.
  *
- * Shared by the weighted least squares module and the 3D one. Each profile is
+ * Used by the weighted least squares module. Each profile is
  * normalised so its root-mean-square σ over the sampled range equals the noise
  * slider, which means switching profile changes only the *shape* of the noise
  * and not its overall level — otherwise no comparison between two profiles is

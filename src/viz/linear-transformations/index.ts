@@ -7,13 +7,10 @@ export interface Params extends Record<string, unknown> {
   t: number;
   play: number;
   dropRank: number;
-  a11: number; a12: number; a13: number;
-  a21: number; a22: number; a23: number;
-  a31: number; a32: number; a33: number;
+  a11: number; a12: number;
+  a21: number; a22: number;
   b1: number;
   b2: number;
-  b3: number;
-  showPlane: boolean;
   showGrid: boolean;
   showUnitShape: boolean;
   showColumns: boolean;
@@ -22,12 +19,12 @@ export interface Params extends Record<string, unknown> {
   showSolution: boolean;
 }
 
-const sizes = (p: Record<string, unknown>) => SIZES[p.shape as MapShape] ?? SIZES['2x3'];
-const isSquare = (p: Record<string, unknown>) => p.shape === '3x3';
+const sizes = (p: Record<string, unknown>) => SIZES[p.shape as MapShape] ?? SIZES['1x2'];
+const isSquare = (p: Record<string, unknown>) => p.shape === '2x2';
 
 /** Subscript digits, so a slider is labelled the way the matrix is written. */
-const SUB = ['', '₁', '₂', '₃'];
-const AXIS = ['', 'x', 'y', 'z'];
+const SUB = ['', '₁', '₂'];
+const AXIS = ['', 'x', 'y'];
 
 /** One matrix entry. Row `i` is the output axis it feeds, column `j` the input axis it reads. */
 const entry = (i: number, j: number) =>
@@ -49,17 +46,14 @@ export default defineViz<Params>({
   blurb:
     'A matrix is a map between two spaces, and they need not be the same size. Whether Ax = b has one answer, none, or endlessly many is a fact about the shape of that map.',
   defaults: {
-    shape: '2x3',
+    shape: '1x2',
     t: 0,
     play: 0,
     dropRank: 0,
-    a11: 1, a12: 0.6, a13: 0.4,
-    a21: 0.3, a22: 1.1, a23: -0.5,
-    a31: 0.2, a32: -0.3, a33: 1.4,
+    a11: 1, a12: 0.6,
+    a21: 0.3, a22: 1.1,
     b1: 1.2,
     b2: 0.8,
-    b3: 1,
-    showPlane: true,
     showGrid: true,
     showUnitShape: true,
     showColumns: true,
@@ -73,17 +67,16 @@ export default defineViz<Params>({
       key: 'shape',
       label: 'shape of A',
       options: [
-        { value: '2x3', label: '2 × 3 — space onto a plane' },
-        { value: '3x2', label: '3 × 2 — a plane into space' },
-        { value: '3x3', label: '3 × 3 — space into space' },
+        { value: '1x2', label: '1 × 2 — a plane onto a line' },
+        { value: '2x1', label: '2 × 1 — a line into the plane' },
+        { value: '2x2', label: '2 × 2 — the plane into itself' },
       ],
-      hint: 'Both spaces share one box: a plane is drawn as the flat z = 0 plane inside it, so the squish and the lift are one motion rather than two pictures.',
+      hint: 'Both spaces share one plane: a line is drawn as the x-axis inside it, so the squish and the lift are one motion rather than two pictures.',
       group: 'Map',
     },
 
-    entry(1, 1), entry(2, 1), entry(3, 1),
-    entry(1, 2), entry(2, 2), entry(3, 2),
-    entry(1, 3), entry(2, 3), entry(3, 3),
+    entry(1, 1), entry(2, 1),
+    entry(1, 2), entry(2, 2),
     {
       kind: 'action',
       key: 'dropRank',
@@ -102,16 +95,15 @@ export default defineViz<Params>({
       hint: 'The output being asked for. Move it off what the map can reach and the solution disappears.',
       group: 'Target b',
     },
-    { kind: 'slider', key: 'b2', label: 'b₂', min: -3, max: 3, step: 0.05, group: 'Target b' },
     {
       kind: 'slider',
-      key: 'b3',
-      label: 'b₃',
+      key: 'b2',
+      label: 'b₂',
       min: -3,
       max: 3,
       step: 0.05,
       group: 'Target b',
-      visibleWhen: (p) => sizes(p).rows === 3,
+      visibleWhen: (p) => sizes(p).rows === 2,
     },
 
     {
@@ -126,9 +118,8 @@ export default defineViz<Params>({
     },
     { kind: 'action', key: 'play', label: 'play', group: 'Animate' },
 
-    { kind: 'toggle', key: 'showPlane', label: 'the flat plane', group: 'Show', visibleWhen: (p) => !isSquare(p) },
     { kind: 'toggle', key: 'showGrid', label: 'input grid', group: 'Show' },
-    { kind: 'toggle', key: 'showUnitShape', label: 'unit square or cube', group: 'Show' },
+    { kind: 'toggle', key: 'showUnitShape', label: 'unit segment or square', group: 'Show' },
     { kind: 'toggle', key: 'showColumns', label: 'column arrows', group: 'Show' },
     { kind: 'toggle', key: 'showImage', label: 'image', group: 'Show' },
     { kind: 'toggle', key: 'showKernel', label: 'null space', group: 'Show' },
@@ -137,26 +128,18 @@ export default defineViz<Params>({
   legend: [
     {
       color: 'neutral',
-      mark: 'band',
-      label: 'the flat plane',
-      meaning:
-        'The z = 0 plane, drawn faintly. It marks which of the two spaces is only two-dimensional: the one the map starts from, or the one it lands in.',
-      visibleWhen: (p) => !isSquare(p) && Boolean(p.showPlane),
-    },
-    {
-      color: 'neutral',
       mark: 'line',
       label: 'input grid',
       meaning:
-        'The space the matrix acts on, ruled evenly. The lines stay straight, parallel and evenly spaced wherever they go, which is what makes the map linear.',
+        'The space the matrix acts on, ruled evenly: a square lattice for a plane, or for a line a single ruled line with a tick at every half unit. Wherever it goes it stays straight and evenly spaced, which is what makes the map linear.',
       visibleWhen: (p) => Boolean(p.showGrid),
     },
     {
       color: 'secondary',
-      mark: 'surface',
-      label: 'unit square or cube',
+      mark: 'band',
+      label: 'unit segment or square',
       meaning:
-        'The corner shape of side 1, carried along. When it ends up flat, the map has thrown a direction away.',
+        'The segment from 0 to 1, or the square of side 1 in the corner, carried along. When the square ends up with no area, or the segment with no length, the map has thrown a direction away.',
       visibleWhen: (p) => Boolean(p.showUnitShape),
     },
     {
@@ -169,10 +152,10 @@ export default defineViz<Params>({
     },
     {
       color: 'reference',
-      mark: 'surface',
+      mark: 'line',
       label: 'image',
       meaning:
-        'Every output the map can produce: the span of its columns. A plane, a line, or all of space. Nothing outside it is reachable, whatever x you choose.',
+        'Every output the map can produce: the span of its columns. A line through the origin; a faint wash over everything when it is the whole plane; a lone dot at the origin when the map sends everything to zero. Nothing off it is reachable, whatever x you choose.',
       visibleWhen: (p) => Boolean(p.showImage),
     },
     {
@@ -180,7 +163,7 @@ export default defineViz<Params>({
       mark: 'line',
       label: 'null space',
       meaning:
-        'The inputs sent to zero. Play the motion and watch this whole line, or plane, shrink to the origin. Everything it contains can be added to a solution for free.',
+        'The inputs sent to zero: a line, or a shaded patch when it is the whole input plane. Play the motion and watch it shrink to the origin. Anything in it can be added to a solution for free. Not drawn when it is only the origin.',
       visibleWhen: (p) => Boolean(p.showKernel),
     },
     {
@@ -188,7 +171,7 @@ export default defineViz<Params>({
       mark: 'line',
       label: 'target and solutions',
       meaning:
-        'The arrow is b, the output asked for. The dot, and the line through it, are every x with Ax = b. Watch them all collapse onto the same output as the map is applied.',
+        'The arrow is b, the output asked for. The dot is x̂, and the line or patch through it, when there is one, is every x with Ax = b, or, when there is none, every x that comes equally close. Play the motion and watch them all land on b, or on the green dot when b is out of reach.',
       visibleWhen: (p) => Boolean(p.showSolution),
     },
     {
@@ -196,7 +179,7 @@ export default defineViz<Params>({
       mark: 'line',
       label: 'gap',
       meaning:
-        'From b to the closest point the map can reach. It appears only when there is no solution, and its length is what least squares makes as small as it can.',
+        'Only when there is no solution: the arrow runs from the green dot, the closest output the map can reach, to b. Its length is what least squares makes as small as it can.',
       visibleWhen: (p) => Boolean(p.showSolution),
     },
   ],
@@ -240,7 +223,7 @@ export default defineViz<Params>({
     {
       symbol: 'det A',
       meaning:
-        'Square case only: how much volume is multiplied. Zero means space was flattened, and that is the same statement as rank below 3.',
+        'Square case only: how much area is multiplied. Zero means the plane was flattened onto a line or a point, which is the same statement as rank below 2.',
       visibleWhen: isSquare,
     },
     { symbol: 't', meaning: 'How far along the motion is. 0 is untouched, 1 is the matrix fully applied.' },
@@ -249,10 +232,6 @@ export default defineViz<Params>({
     {
       id: 'linear-regression-2d',
       why: 'Least squares is this picture with a tall matrix: the data vector sits off the column space, and the fit is the closest point on it.',
-    },
-    {
-      id: 'linear-regression-3d',
-      why: 'Two predictors make the column space a plane in the space of observations, which is the tall case drawn here.',
     },
   ],
   View,

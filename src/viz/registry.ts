@@ -9,15 +9,15 @@
 
 import type { AnyVizModule } from './types';
 import linearTransformations from './linear-transformations';
+import eigenvectors from './eigenvectors';
 import integrals from './integrals';
 import linearRegression2d from './linear-regression-2d';
-import linearRegression3d from './linear-regression-3d';
 import polynomialRegression from './polynomial-regression';
 
 export const modules: AnyVizModule[] = [
   linearTransformations,
+  eigenvectors,
   integrals,
   linearRegression2d,
-  linearRegression3d,
   polynomialRegression,
 ];

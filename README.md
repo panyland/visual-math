@@ -15,9 +15,9 @@ npm run build
 
 | Module | Shows |
 | --- | --- |
-| Linear maps and Ax = b | A matrix as a map between spaces of different size: tall, wide and square. Rank, image and null space, and why a system has one solution, none, or endlessly many |
+| Linear maps and Ax = b | A matrix as a map between spaces of different size: 1 × 2, 2 × 1 and 2 × 2, with the line drawn as the x-axis inside the plane. Rank, image and null space, and why a system has one solution, none, or endlessly many |
+| Eigenvectors | The directions a 2 × 2 leaves alone, the determinant as an area factor, and complex eigenvalues as rotation |
 | Linear regression | Least squares, the error surface it sits at the bottom of, varying noise, weighting, and three kinds of standard error |
-| Linear regression in 3D | A fitted plane over two predictors, rotatable, with points draggable along the response axis |
 | Polynomial regression | The bias-variance tradeoff, with training and held-out error side by side |
 
 The Fourier and histogram modules were removed to be rebuilt from a different starting
@@ -27,7 +27,13 @@ pinned against NumPy. They currently have no caller. Do not delete them as dead 
 
 ## Roadmap
 
-Where this is going. Seven categories, declared in `Category` in `src/viz/types.ts`; the
+Where this is going.
+
+**2D first.** Every module is drawn in the plane. The 3D views (a regression plane, linear
+maps in a 3D box, integrals as solids and curtains) were removed on 2026-09-21, together with
+three.js. 3D comes back only once the 2D library is complete, as its own pass.
+
+Seven categories, declared in `Category` in `src/viz/types.ts`; the
 empty ones render as nothing until they have a module in them.
 
 Two rules keep twenty subjects from becoming sixty tabs:
@@ -41,38 +47,37 @@ Two rules keep twenty subjects from becoming sixty tabs:
 
 First, because every other area draws on it.
 
-- ~~**Linear maps and Ax = b**~~ — built. Tall, wide and square in one 3D box, with a plane
-  drawn as `z = 0` inside it so the squish and the lift are a single motion. Covers the column
-  space, the null space, rank and nullity, and existence and uniqueness of solutions.
-- **Eigenvectors and the directions left alone** — the square case on its own terms:
-  invariant lines, the determinant as an area and volume factor, complex eigenvalues as
-  rotation. `src/core/math/eigen.ts` is written and tested and currently has no caller.
+- ~~**Linear maps and Ax = b**~~ — built, in 2D. 1 × 2, 2 × 1 and 2 × 2 in one plane, with the
+  line drawn as the x-axis inside it so the squish and the lift are a single motion. Covers
+  the column space, the null space, rank and nullity, and existence and uniqueness of solutions.
+- ~~**Eigenvectors and the directions left alone**~~ — built, for the 2 × 2. Invariant lines,
+  the determinant as an area factor, complex eigenvalues as rotation.
 - **The row space and the left null space** — the remaining two of the four subspaces, and
   the whole four-subspace picture. `src/core/math/svd.ts` already returns both bases.
 - **SVD and PCA** — any matrix as rotate, scale, rotate. Singular values as the scale factors,
   rank as how many are non-zero, low-rank approximation. PCA is the same picture pointed at
   centred data.
-- **Quadratic forms and conditioning** — `xᵀAx` as a bowl or a saddle, positive definiteness,
-  eigenvalues as the bowl's axes, condition number as how stretched it is.
+- **Quadratic forms and conditioning** — `xᵀAx` drawn by its level sets, ellipses for a bowl
+  and hyperbolas for a saddle, positive definiteness, eigenvalues as the ellipses'
+  axes, condition number as how stretched it is.
 
 ### Multivariable Calculus
 
-- **Scalar fields** — the surface `z = f(x, y)`, level sets, the gradient as steepest ascent,
+- **Scalar fields** — `f(x, y)` as a heatmap and its level sets, the gradient as steepest ascent,
   directional derivatives.
 - **Vector fields** — flow and streamlines, divergence as source and sink, curl as rotation.
 - ~~**Integrals, in the plane**~~ — built. One module: double integrals, integrals along a
   curve, work, flux, and Green's theorem in both its circulation and flux forms. Every case is
-  drawn as the continuous shape it measures — a solid, a curtain, a band along a path — with its
-  exact value from adaptive quadrature.
-- **Integrals, in space** — surface integrals, volume integrals, the divergence theorem and
-  Stokes, completing "the boundary knows the inside". Needs per-vertex colour on 3D meshes,
-  3-vector helpers, a parametric surface mesher, and equal aspect in 3D.
+  drawn as the continuous shape it measures, in the plane — a region coloured by f, a band
+  along a path — with its exact value from adaptive quadrature.
+- **Integrals, in space** — *deferred with the rest of 3D.* Surface integrals, volume
+  integrals, the divergence theorem and Stokes.
 - **Local approximation** — Jacobian, Hessian, second-order Taylor in two variables.
 
 ### Probability
 
-- **Joint distributions** — the joint surface in 3D, marginals as the shadow cast by
-  integrating along an axis, conditionals as a slice renormalised.
+- **Joint distributions** — the joint density as a heatmap, marginals drawn along the
+  edges as what integrating along an axis leaves, conditionals as a slice renormalised.
 - **Covariance and the normal ellipse** — the ellipse axes are the eigenvectors of the
   covariance matrix, the lengths the square roots of its eigenvalues. Correlation and
   independence read straight off the picture.
@@ -96,8 +101,8 @@ Built. Still to come:
 
 ### Optimization
 
-- **Gradient descent and its variants** — run on the surfaces the other categories already
-  draw. Step size, the zigzag on an ill-conditioned bowl, momentum, Nesterov, RMSProp, Adam,
+- **Gradient descent and its variants** — run on the level-set pictures the other categories
+  already draw. Step size, the zigzag on an ill-conditioned bowl, momentum, Nesterov, RMSProp, Adam,
   batch against stochastic.
 - **Second-order methods** — Newton's step, and why the Hessian cures the zigzag.
 - **Constrained optimization** — Lagrange multipliers as level sets tangent to the constraint.
@@ -138,7 +143,6 @@ src/
   core/
     math/      pure numerics, no DOM — the layer with the tests
     plot2d/    canvas plotting: viewport, axes, layers, hit testing
-    plot3d/    three.js rendering: scene transform, layers, orbit and drag
     color.ts   palette and the viridis colormap
   viz/         one folder per visualization, plus the registry
   ui/          shell, generated control panel, readouts and tables
@@ -215,13 +219,7 @@ Available 2D layer kinds: `points` (optionally draggable), `polyline`, `function
 `segments`, `area`, `bars`, `stems`, `hline`, `vline`, `text`, `heatmap`. Adding another
 means one variant in `core/plot2d/layers.ts` and one case in `drawLayer`.
 
-For three dimensions, `Plot3D` takes the same shape of argument — domains plus layer
-descriptors — with kinds `scatter` (optionally draggable along the response axis), `plane`,
-`surface`, `sticks` and `box`. It handles orbiting, zooming, on-demand rendering and
-disposal; a module never touches three.js directly.
-
-For a dataset the reader can drag around, use `useDataset` in `src/viz/useDataset.ts`, or
-`useDataset3D` beside it. If you pass a `sigma` function for varying noise, **memoize it** —
+For a dataset the reader can drag around, use `useDataset` in `src/viz/useDataset.ts`. If you pass a `sigma` function for varying noise, **memoize it** —
 it is a real regeneration dependency, and an unmemoized one resamples on every render.
 
 ## Testing new numerics
