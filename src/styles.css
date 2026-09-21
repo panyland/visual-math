@@ -569,6 +569,33 @@ body {
   white-space: nowrap;
 }
 
+/* An integral sign with its limits stacked beside it, as written by hand. */
+
+.formula-gap {
+  display: inline-block;
+  width: 3em;
+}
+
+.formula-integral {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.25em;
+}
+
+.formula-limits {
+  display: inline-flex;
+  flex-direction: column;
+  font-size: 0.6em;
+  line-height: 1.05;
+  margin: 0 0.25em 0 0.1em;
+}
+
+.formula-limits sup,
+.formula-limits sub {
+  vertical-align: baseline;
+  font-size: 1em;
+}
+
 .section-label,
 .note {
   color: var(--muted);

@@ -6,7 +6,9 @@
  * state and never touches the canvas directly.
  *
  * Interaction: drag a draggable point to move it, drag the background to pan,
- * scroll to zoom about the cursor. Pan and zoom live in component state so a
+ * scroll to zoom about the cursor. With `onBackgroundClick`, a press and
+ * release on the background that moves less than `CLICK_SLOP` pixels is a
+ * click, not a pan. Pan and zoom live in component state so a
  * module does not have to manage them, but a module can pin the view by
  * passing `fixedView`.
  */
@@ -45,14 +47,23 @@ export interface Plot2DProps extends AxesOptions {
   height?: number | 'fill';
   /** Reported on every pointer move over the plot, in data coordinates. */
   onHover?: (x: number, y: number) => void;
-  /** Called with data coordinates when the background is clicked without a drag. */
+  /**
+   * Called with data coordinates when the background is clicked without a
+   * drag. While it is set, the background does not start panning until the
+   * pointer has moved `CLICK_SLOP` pixels, so a click never nudges the view.
+   */
   onBackgroundClick?: (x: number, y: number) => void;
 }
+
+/** How far, in pixels, a press may wander and still count as a click. */
+const CLICK_SLOP = 4;
 
 interface DragState {
   mode: 'point' | 'pan';
   layerIndex: number;
   pointIndex: number;
+  startX: number;
+  startY: number;
   lastX: number;
   lastY: number;
   moved: boolean;
@@ -215,14 +226,15 @@ export function Plot2D({
         mode: 'point',
         layerIndex: grab.layerIndex,
         pointIndex: grab.pointIndex,
+        startX: px,
+        startY: py,
         lastX: px,
         lastY: py,
         moved: false,
       };
-    } else if (!fixedView) {
-      dragRef.current = { mode: 'pan', layerIndex: -1, pointIndex: -1, lastX: px, lastY: py, moved: false };
     } else {
-      dragRef.current = { mode: 'pan', layerIndex: -2, pointIndex: -1, lastX: px, lastY: py, moved: false };
+      const layerIndex = fixedView ? -2 : -1;
+      dragRef.current = { mode: 'pan', layerIndex, pointIndex: -1, startX: px, startY: py, lastX: px, lastY: py, moved: false };
     }
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -233,7 +245,7 @@ export function Plot2D({
     const drag = dragRef.current;
 
     if (drag) {
-      if (Math.abs(px - drag.lastX) > 1 || Math.abs(py - drag.lastY) > 1) drag.moved = true;
+      if (Math.hypot(px - drag.startX, py - drag.startY) > CLICK_SLOP) drag.moved = true;
       if (drag.mode === 'point') {
         const layer = layers[drag.layerIndex];
         if (layer?.kind === 'points' && layer.onDrag) {
@@ -242,6 +254,9 @@ export function Plot2D({
           layer.onDrag(toDataX(v, px), toDataY(v, py));
         }
       } else if (drag.layerIndex === -1) {
+        // Hold still until this is clearly a drag rather than a click. The
+        // anchor is left where the press began, so the first pan catches up.
+        if (onBackgroundClick && !drag.moved) return;
         // `v` already folds in any existing pan, so this composes correctly.
         const panned = pan(v, px - drag.lastX, py - drag.lastY);
         setOverride({ x: panned.xDomain, y: panned.yDomain });

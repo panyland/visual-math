@@ -10,6 +10,7 @@
 import type { AnyVizModule } from './types';
 import linearTransformations from './linear-transformations';
 import eigenvectors from './eigenvectors';
+import parametricCurves from './parametric-curves';
 import integrals from './integrals';
 import linearRegression2d from './linear-regression-2d';
 import polynomialRegression from './polynomial-regression';
@@ -17,6 +18,7 @@ import polynomialRegression from './polynomial-regression';
 export const modules: AnyVizModule[] = [
   linearTransformations,
   eigenvectors,
+  parametricCurves,
   integrals,
   linearRegression2d,
   polynomialRegression,
