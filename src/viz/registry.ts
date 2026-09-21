@@ -11,7 +11,9 @@ import type { AnyVizModule } from './types';
 import linearTransformations from './linear-transformations';
 import eigenvectors from './eigenvectors';
 import parametricCurves from './parametric-curves';
-import integrals from './integrals';
+import vectorFields from './vector-fields';
+import workIntegral from './work-integral';
+import fluxIntegral from './flux-integral';
 import linearRegression2d from './linear-regression-2d';
 import polynomialRegression from './polynomial-regression';
 
@@ -19,7 +21,9 @@ export const modules: AnyVizModule[] = [
   linearTransformations,
   eigenvectors,
   parametricCurves,
-  integrals,
+  vectorFields,
+  workIntegral,
+  fluxIntegral,
   linearRegression2d,
   polynomialRegression,
 ];

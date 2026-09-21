@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { FIELDS, INTEGRANDS, fieldById, integrandById } from './presets';
+import { FIELDS, fieldById } from './fields';
 
 const close = (a: number, b: number, eps = 1e-7) => expect(Math.abs(a - b)).toBeLessThan(eps);
 
-/** Points spread over the square the module draws, avoiding any symmetry axis. */
+/** Points spread over the drawn square, avoiding any symmetry axis. */
 const PROBES: [number, number][] = [
   [0.37, -0.52],
   [-0.81, 0.13],
   [0.05, 0.94],
   [-0.6, -0.66],
   [0.9, 0.45],
+  [1.7, -1.2],
+  [-1.4, 1.9],
 ];
 
 const H = 1e-5;
 
 describe('field derivatives', () => {
   for (const field of FIELDS) {
-    it(`${field.id}: closed-form divergence and curl match central differences`, () => {
+    it(`${field.id}: closed-form divergence and curl match central differences of F`, () => {
       for (const [x, y] of PROBES) {
         const P = (a: number, b: number) => field.F(a, b)[0];
         const Q = (a: number, b: number) => field.F(a, b)[1];
@@ -35,17 +37,11 @@ describe('field derivatives', () => {
     });
   }
 
-  it('whirlpool curl changes sign at radius 1/√2, inside the unit disc', () => {
-    const whirlpool = fieldById('whirlpool');
-    expect(whirlpool.curl(0.5, 0)).toBeGreaterThan(0);
-    expect(whirlpool.curl(0.9, 0)).toBeLessThan(0);
-    close(whirlpool.curl(Math.SQRT1_2, 0), 0, 1e-12);
+  it('ids are unique', () => {
+    expect(new Set(FIELDS.map((f) => f.id)).size).toBe(FIELDS.length);
   });
-});
 
-describe('lookups', () => {
-  it('fall back to the first entry for an unknown id, so a stale URL still renders', () => {
-    expect(integrandById('nope')).toBe(INTEGRANDS[0]);
+  it('an unknown id falls back to the first field', () => {
     expect(fieldById('nope')).toBe(FIELDS[0]);
   });
 });

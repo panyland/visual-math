@@ -17,6 +17,10 @@ npm run build
 | --- | --- |
 | Linear maps and Ax = b | A matrix as a map between spaces of different size: 1 × 2, 2 × 1 and 2 × 2, with the line drawn as the x-axis inside the plane. Rank, image and null space, and why a system has one solution, none, or endlessly many |
 | Eigenvectors | The directions a 2 × 2 leaves alone, the determinant as an area factor, and complex eigenvalues as rotation |
+| Parametric curves | A point walking r(t), its velocity and acceleration, and arc length as the area under the speed graph. Same path at a different speed, same length |
+| Vector fields | Arrows, streamlines and particles you drop in; divergence and curl as a colour wash, with a paddle wheel for spin |
+| Work along a curve | ∫ F·dr as the area under F·r′(t) building up while the point walks the curve; the part of F along the path drawn as a projection |
+| Flux across a curve | ∫ F·n ds the same way, with the part of F crossing the curve; net outflow through a closed curve |
 | Linear regression | Least squares, the error surface it sits at the bottom of, varying noise, weighting, and three kinds of standard error |
 | Polynomial regression | The bias-variance tradeoff, with training and held-out error side by side |
 
@@ -65,11 +69,20 @@ First, because every other area draws on it.
 
 - **Scalar fields** — `f(x, y)` as a heatmap and its level sets, the gradient as steepest ascent,
   directional derivatives.
-- **Vector fields** — flow and streamlines, divergence as source and sink, curl as rotation.
-- ~~**Integrals, in the plane**~~ — built. One module: double integrals, integrals along a
-  curve, work, flux, and Green's theorem in both its circulation and flux forms. Every case is
-  drawn as the continuous shape it measures, in the plane — a region coloured by f, a band
-  along a path — with its exact value from adaptive quadrature.
+Split into one tab per subject on 2026-09-21. Every integral tab shares one picture: walk the
+curve with t, and a strip graph under the plot shows the integrand against t, with the area
+filling in as the integral. The formula is always on screen with live values. Shared code
+lives in `src/viz/calculus/`.
+
+- ~~**Parametric curves**~~ — built. Velocity, acceleration, speed, arc length.
+- ~~**Vector fields**~~ — built. Streamlines, particles, divergence and curl.
+- ~~**Work along a curve**~~ — built. Path dependence, and zero round a loop for a
+  conservative field.
+- ~~**Flux across a curve**~~ — built. Net outflow through a closed curve.
+- **Conservative fields and potentials** — path independence and the fundamental theorem for
+  line integrals.
+- **Green's theorem and double integrals** — *deferred.* Integrals over a region wait until
+  the curve-based tabs are settled.
 - **Integrals, in space** — *deferred with the rest of 3D.* Surface integrals, volume
   integrals, the divergence theorem and Stokes.
 - **Local approximation** — Jacobian, Hessian, second-order Taylor in two variables.

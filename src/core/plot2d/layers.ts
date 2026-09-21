@@ -7,7 +7,7 @@
  * variant here and a case to `drawLayer` — no other file changes.
  */
 
-import { resolveColor, viridisRgb, withAlpha } from '../color';
+import { divergingRgb, resolveColor, viridisRgb, withAlpha } from '../color';
 import {
   type Viewport,
   plotHeight,
@@ -213,6 +213,11 @@ export interface HeatmapLayer {
   opacity?: number;
   /** Apply a log-like compression, useful for error surfaces spanning decades. */
   log?: boolean;
+  /**
+   * Colour with the diverging map instead of viridis, for signed values. Pass
+   * a `zDomain` symmetric about zero so zero lands on the neutral middle.
+   */
+  diverging?: boolean;
 }
 
 export type Layer =
@@ -265,6 +270,21 @@ function strokePolyline(
   ctx.stroke();
 }
 
+interface HeatmapBitmap {
+  canvas: HTMLCanvasElement;
+  lo: number;
+  hi: number;
+  log: boolean;
+  diverging: boolean;
+}
+
+/**
+ * The coloured bitmap of each `z` last drawn, so a layer whose values and
+ * colouring are unchanged is only blitted. `z` is treated as immutable: new
+ * values must come in a new array.
+ */
+const heatmapBitmaps = new WeakMap<object, HeatmapBitmap>();
+
 function drawHeatmap(ctx: CanvasRenderingContext2D, v: Viewport, l: HeatmapLayer, dpr: number) {
   const ny = l.z.length;
   if (ny === 0) return;
@@ -285,27 +305,42 @@ function drawHeatmap(ctx: CanvasRenderingContext2D, v: Viewport, l: HeatmapLayer
     }
   }
   const span = hi - lo;
+  const log = Boolean(l.log);
+  const diverging = Boolean(l.diverging);
 
-  // Build the field at its own resolution and let the canvas scale it up; a
-  // per-screen-pixel loop would be far slower for no visible gain.
-  const img = ctx.createImageData(nx, ny);
-  const norm = (value: number): number => {
-    if (!Number.isFinite(value)) return 0;
-    if (span <= 0) return 0.5;
-    const t = (value - lo!) / span;
-    return l.log ? Math.log1p(9 * Math.max(0, t)) / Math.log(10) : t;
-  };
-  for (let j = 0; j < ny; j++) {
-    // Row 0 of `z` is the lowest y, which is the bottom of the image.
-    const srcRow = l.z[ny - 1 - j];
-    for (let i = 0; i < nx; i++) {
-      const [r, g, b] = viridisRgb(norm(srcRow[i]));
-      const o = (j * nx + i) * 4;
-      img.data[o] = r;
-      img.data[o + 1] = g;
-      img.data[o + 2] = b;
-      img.data[o + 3] = 255;
+  let bitmap = heatmapBitmaps.get(l.z);
+  if (!bitmap || bitmap.lo !== lo || bitmap.hi !== hi || bitmap.log !== log || bitmap.diverging !== diverging) {
+    // Build the field at its own resolution and let the canvas scale it up; a
+    // per-screen-pixel loop would be far slower for no visible gain.
+    // createImageData/putImageData ignore the transform, so route through a
+    // scratch canvas and draw that as an image instead.
+    const scratch = document.createElement('canvas');
+    scratch.width = nx;
+    scratch.height = ny;
+    const sctx = scratch.getContext('2d');
+    if (!sctx) return;
+    const img = sctx.createImageData(nx, ny);
+    const norm = (value: number): number => {
+      if (!Number.isFinite(value)) return 0;
+      if (span <= 0) return 0.5;
+      const t = (value - lo!) / span;
+      return log ? Math.log1p(9 * Math.max(0, t)) / Math.log(10) : t;
+    };
+    for (let j = 0; j < ny; j++) {
+      // Row 0 of `z` is the lowest y, which is the bottom of the image.
+      const srcRow = l.z[ny - 1 - j];
+      for (let i = 0; i < nx; i++) {
+        const [r, g, b] = (diverging ? divergingRgb : viridisRgb)(norm(srcRow[i]));
+        const o = (j * nx + i) * 4;
+        img.data[o] = r;
+        img.data[o + 1] = g;
+        img.data[o + 2] = b;
+        img.data[o + 3] = 255;
+      }
     }
+    sctx.putImageData(img, 0, 0);
+    bitmap = { canvas: scratch, lo, hi, log, diverging };
+    heatmapBitmaps.set(l.z, bitmap);
   }
 
   const x0 = toPixelX(v, l.xDomain[0]);
@@ -313,19 +348,10 @@ function drawHeatmap(ctx: CanvasRenderingContext2D, v: Viewport, l: HeatmapLayer
   const y0 = toPixelY(v, l.yDomain[1]);
   const y1 = toPixelY(v, l.yDomain[0]);
 
-  // createImageData/putImageData ignore the transform, so route through a
-  // scratch canvas and draw that as an image instead.
-  const scratch = document.createElement('canvas');
-  scratch.width = nx;
-  scratch.height = ny;
-  const sctx = scratch.getContext('2d');
-  if (!sctx) return;
-  sctx.putImageData(img, 0, 0);
-
   ctx.save();
   ctx.globalAlpha = l.opacity ?? 1;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(scratch, x0, y0, x1 - x0, y1 - y0);
+  ctx.drawImage(bitmap.canvas, x0, y0, x1 - x0, y1 - y0);
   ctx.restore();
   void dpr;
 }

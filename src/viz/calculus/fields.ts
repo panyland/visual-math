@@ -76,6 +76,30 @@ export const FIELDS: Field[] = [
     curl: () => 0,
     conservative: true,
   },
+  {
+    id: 'sink',
+    label: 'sink  (−x, −y)',
+    F: (x, y) => [-x, -y],
+    div: () => -2,
+    curl: () => 0,
+    conservative: true,
+  },
+  {
+    id: 'saddle',
+    label: 'saddle  (x, −y)',
+    F: (x, y) => [x, -y],
+    div: () => 0,
+    curl: () => 0,
+    conservative: true,
+  },
+  {
+    id: 'shear',
+    label: 'shear  (y, 0)',
+    F: (_x, y) => [y, 0],
+    div: () => 0,
+    curl: () => -1,
+    conservative: false,
+  },
 ];
 
 export const fieldById = (id: string): Field => FIELDS.find((f) => f.id === id) ?? FIELDS[0];

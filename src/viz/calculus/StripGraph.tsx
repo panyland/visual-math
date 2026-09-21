@@ -15,6 +15,7 @@
 import { useMemo } from 'react';
 import { Plot2D } from '../../core/plot2d/Plot2D';
 import type { Layer } from '../../core/plot2d/layers';
+import { defaultMargin } from '../../core/plot2d/viewport';
 import { runningIntegral } from './walk';
 
 export interface StripGraphProps {
@@ -72,6 +73,12 @@ function uptoT(ts: readonly number[], values: readonly number[], t: number, gt: 
   ys.push(gt);
   return { xs, ys };
 }
+
+/**
+ * Wider on the left than the default: strip values are small, so the ticks
+ * carry several decimals and would otherwise run into the rotated y label.
+ */
+const STRIP_MARGIN = { ...defaultMargin, left: 64 };
 
 export function StripGraph({
   g,
@@ -140,6 +147,7 @@ export function StripGraph({
       xLabel={xLabel}
       yLabel={yLabel}
       height={height}
+      margin={STRIP_MARGIN}
       fixedView
       tickCount={4}
       onBackgroundClick={onT ? (x) => onT(clamp(x, a, b)) : undefined}
