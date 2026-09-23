@@ -21,6 +21,7 @@ npm run build
 | Vector fields | Arrows, streamlines and particles you drop in; divergence and curl as a colour wash, with a paddle wheel for spin |
 | Work along a curve | ∫ F·dr as the area under F·r′(t) building up while the point walks the curve; the part of F along the path drawn as a projection |
 | Flux across a curve | ∫ F·n ds the same way, with the part of F crossing the curve; net outflow through a closed curve |
+| Sampling distributions and the CLT | An estimate as a random variable: the same experiment repeated until the estimates pile up into a distribution of their own, narrowing by √n and going normal whatever shape the data came from — and the two cases where it does not |
 | Linear regression | Least squares, the error surface it sits at the bottom of, varying noise, weighting, and three kinds of standard error |
 | Polynomial regression | The bias-variance tradeoff, with training and held-out error side by side |
 
@@ -94,8 +95,12 @@ lives in `src/viz/calculus/`.
 - **Covariance and the normal ellipse** — the ellipse axes are the eigenvectors of the
   covariance matrix, the lengths the square roots of its eigenvalues. Correlation and
   independence read straight off the picture.
-- **Sampling distributions and the central limit theorem** — the distribution of an estimate,
-  and what a standard error actually claims.
+- ~~**Sampling distributions and the central limit theorem**~~ — built. The population and the
+  pile of estimates share one x axis, so σ/√n is seen rather than read; the predicted normal is
+  drawn over the pile to be checked against it, and confidence intervals from single samples are
+  stacked with the fraction that cover the truth counted live. Five populations, four statistics,
+  including the two failures worth knowing: the Cauchy mean, which never settles, and the sample
+  maximum, which is not an average and never goes normal.
 
 ### Regression
 

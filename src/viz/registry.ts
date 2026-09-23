@@ -14,6 +14,7 @@ import parametricCurves from './parametric-curves';
 import vectorFields from './vector-fields';
 import workIntegral from './work-integral';
 import fluxIntegral from './flux-integral';
+import samplingDistributions from './sampling-distributions';
 import linearRegression2d from './linear-regression-2d';
 import polynomialRegression from './polynomial-regression';
 
@@ -24,6 +25,7 @@ export const modules: AnyVizModule[] = [
   vectorFields,
   workIntegral,
   fluxIntegral,
+  samplingDistributions,
   linearRegression2d,
   polynomialRegression,
 ];
