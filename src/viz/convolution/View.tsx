@@ -196,9 +196,12 @@ export function View({ params, set }: ViewProps<Params>) {
       { kind: 'area', xs, y1: ys, y2: ys.map(() => 0), color: 'reference', opacity: 0.16 },
       { kind: 'hline', y: 0, color: 'axis', width: 1 },
     ];
-    if (random && showNormal) {
-      layers.push({ kind: 'function', f: (x) => normalPdf(x, mean, sd), color: 'secondary', width: 1.5, dash: [6, 4] });
-    }
+    // Always present, empty when off, so the draggable dot keeps its layer index.
+    layers.push(
+      random && showNormal
+        ? { kind: 'function', f: (x) => normalPdf(x, mean, sd), color: 'secondary', width: 1.5, dash: [6, 4] }
+        : { kind: 'polyline', xs: [], ys: [] },
+    );
     layers.push(
       { kind: 'polyline', xs, ys, color: 'reference', width: 2.5 },
       { kind: 'vline', x: t, color: 'highlight', width: 1.2, dash: [5, 4] },
