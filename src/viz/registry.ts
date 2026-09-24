@@ -22,6 +22,7 @@ import linearRegression2d from './linear-regression-2d';
 import polynomialRegression from './polynomial-regression';
 import samplingAliasing from './sampling-aliasing';
 import convolution from './convolution';
+import fourier from './fourier';
 
 export const modules: AnyVizModule[] = [
   linearTransformations,
@@ -38,4 +39,5 @@ export const modules: AnyVizModule[] = [
   polynomialRegression,
   samplingAliasing,
   convolution,
+  fourier,
 ];
