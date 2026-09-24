@@ -362,6 +362,39 @@ body {
   min-height: 340px;
 }
 
+/* Two filling plots side by side — an input space and an output space. The
+   pair takes the filling plot's place in the pinned column, with the same
+   floor; each plot fills its cell under a one-line caption. */
+
+.stage-pinned > .plot-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  flex: 1 1 0;
+  min-height: 340px;
+}
+
+.plot-pair-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.plot-caption {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plot-pair-cell > .plot2d.fill {
+  min-height: 0;
+}
+
 /* The key: what each mark is, and what each symbol means. */
 
 .explain {
