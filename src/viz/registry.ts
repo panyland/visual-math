@@ -21,6 +21,7 @@ import samplingDistributions from './sampling-distributions';
 import linearRegression2d from './linear-regression-2d';
 import polynomialRegression from './polynomial-regression';
 import samplingAliasing from './sampling-aliasing';
+import convolution from './convolution';
 
 export const modules: AnyVizModule[] = [
   linearTransformations,
@@ -36,4 +37,5 @@ export const modules: AnyVizModule[] = [
   linearRegression2d,
   polynomialRegression,
   samplingAliasing,
+  convolution,
 ];
