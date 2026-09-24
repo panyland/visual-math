@@ -12,6 +12,7 @@ import linearTransformations from './linear-transformations';
 import eigenvectors from './eigenvectors';
 import fourSubspaces from './four-subspaces';
 import svdPca from './svd-pca';
+import quadraticForms from './quadratic-forms';
 import parametricCurves from './parametric-curves';
 import vectorFields from './vector-fields';
 import workIntegral from './work-integral';
@@ -25,6 +26,7 @@ export const modules: AnyVizModule[] = [
   eigenvectors,
   fourSubspaces,
   svdPca,
+  quadraticForms,
   parametricCurves,
   vectorFields,
   workIntegral,
