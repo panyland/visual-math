@@ -133,8 +133,11 @@ The rebuild of what was deliberately removed, in dependency order.
 - **Convolution** — sliding and flipping, filtering in time, and the convolution theorem.
 - **Fourier series and transform** — rebuilt. The spectrum, Gibbs, and Fourier as a change of
   basis.
-- **Laplace and the s-plane** — poles, zeros, region of convergence, and how pole position
-  dictates the impulse response.
+- ~~**Laplace and the s-plane**~~ — built, as the Fourier probe allowed to grow or decay. Drag
+  s = σ + jω over the plane and the strip, the running arrow and the slice along ω all follow;
+  poles are where the probe undoes one of the signal's own modes, the region of convergence is
+  where the running integral settles, and σ = 0 is the Fourier probe. How pole position
+  dictates an impulse response belongs with transfer functions, below.
 - **Transfer functions and frequency response** — Bode plots and resonance, driven by the
   pole-zero picture.
 - **z-transform and digital filters** — the unit circle as the discrete s-plane.

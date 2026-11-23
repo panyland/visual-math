@@ -23,6 +23,7 @@ import polynomialRegression from './polynomial-regression';
 import samplingAliasing from './sampling-aliasing';
 import convolution from './convolution';
 import fourier from './fourier';
+import laplace from './laplace';
 
 export const modules: AnyVizModule[] = [
   linearTransformations,
@@ -40,4 +41,5 @@ export const modules: AnyVizModule[] = [
   samplingAliasing,
   convolution,
   fourier,
+  laplace,
 ];
