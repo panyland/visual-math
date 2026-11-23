@@ -26,25 +26,29 @@ export interface SheetProps {
 export function Sheet({ open, title, onClose, children }: SheetProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<Element | null>(null);
+  // Read through a ref so a new `onClose` each parent render does not re-run
+  // the effect below, which would bounce focus out of the sheet and back.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     returnTo.current = document.activeElement;
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      // Only take focus back if it is still inside the sheet; the reader may
-      // have clicked elsewhere on the way out.
-      if (returnTo.current instanceof HTMLElement && !document.activeElement?.closest('.sheet')) {
-        return;
-      }
-      if (returnTo.current instanceof HTMLElement) returnTo.current.focus();
+      // By now the sheet has left the DOM, so focus that was inside it has
+      // fallen back to the body. Only then take it back; if the reader moved
+      // focus somewhere real on the way out, leave it there.
+      const active = document.activeElement;
+      const lost = !active || active === document.body || active.closest('.sheet');
+      if (lost && returnTo.current instanceof HTMLElement) returnTo.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -176,6 +176,14 @@ body {
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
   }
+
+  /* The sideways scrollers too: left alone, Firefox gives them a full-width
+     light bar that takes its height out of the plot above. */
+  .equation,
+  .table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
 }
 
 /* Main */
@@ -860,6 +868,9 @@ body {
 
 .control input[type='range'] {
   width: 100%;
+  /* Chromium's default. Firefox's is 20px, which over a long panel adds up to
+     a scroll Chromium does not need. */
+  height: 16px;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -885,6 +896,9 @@ body {
 }
 
 .control-toggle input {
+  /* Chromium's default; Firefox draws 14px, a pixel per row that adds up. */
+  width: 13px;
+  height: 13px;
   accent-color: var(--accent);
   cursor: pointer;
 }
