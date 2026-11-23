@@ -403,6 +403,27 @@ body {
   min-height: 0;
 }
 
+/* A joint density with its marginals on two edges: the top panel shares the
+   main plot's x axis, the right panel its y axis. Each fills its cell, so the
+   shared axes line up as long as the panels use the same margins on them. */
+
+.stage-pinned > .joint-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  grid-template-rows: 96px minmax(0, 1fr);
+  gap: 6px;
+  flex: 1 1 0;
+  min-height: 420px;
+}
+
+.joint-corner {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+  align-self: end;
+  padding: 0 0 6px 10px;
+}
+
 /* The key: what each mark is, and what each symbol means. */
 
 .explain {

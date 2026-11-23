@@ -18,6 +18,7 @@ import vectorFields from './vector-fields';
 import workIntegral from './work-integral';
 import fluxIntegral from './flux-integral';
 import samplingDistributions from './sampling-distributions';
+import jointDistributions from './joint-distributions';
 import linearRegression2d from './linear-regression-2d';
 import polynomialRegression from './polynomial-regression';
 import samplingAliasing from './sampling-aliasing';
@@ -36,6 +37,7 @@ export const modules: AnyVizModule[] = [
   workIntegral,
   fluxIntegral,
   samplingDistributions,
+  jointDistributions,
   linearRegression2d,
   polynomialRegression,
   samplingAliasing,

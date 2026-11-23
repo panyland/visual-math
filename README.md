@@ -90,8 +90,12 @@ lives in `src/viz/calculus/`.
 
 ### Probability
 
-- **Joint distributions** — the joint density as a heatmap, marginals drawn along the
-  edges as what integrating along an axis leaves, conditionals as a slice renormalised.
+- ~~**Joint distributions**~~ — built. The joint density as a heatmap with contours, the
+  marginals on the edges, and a slice whose area fills in live as the marginal at that point;
+  sweep it and the marginal is traced out. The conditional is the same slice renormalised,
+  drawn over the other marginal so independence is a matter of matching shapes. Four
+  densities: a correlated normal, two bumps, a ring (uncorrelated but dependent), and an
+  independent product.
 - **Covariance and the normal ellipse** — the ellipse axes are the eigenvectors of the
   covariance matrix, the lengths the square roots of its eigenvalues. Correlation and
   independence read straight off the picture.
