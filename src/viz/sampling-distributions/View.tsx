@@ -297,8 +297,13 @@ export function View({ params, set }: ViewProps<Params>) {
     { label: 'SE predicted', value: se === undefined ? '—' : se, decimals: 3 },
     { label: 'spread seen', value: replicates > 1 ? spread.sd : '—', decimals: 3 },
   ];
-  if (showCI && coverage.of > 0) {
-    readout.push({ label: 'coverage', value: `${((100 * coverage.covered) / coverage.of).toFixed(1)}%` });
+  const ciShown = showCI && stat.id === 'mean';
+  if (ciShown) {
+    readout.push(
+      { label: 'covered', value: coverage.of ? `${coverage.covered} of ${coverage.of}` : '—' },
+      { label: 'coverage', value: coverage.of ? `${((100 * coverage.covered) / coverage.of).toFixed(1)}%` : '—' },
+      { label: 'claimed', value: '95.0%', muted: true },
+    );
   }
   if (pile.offScale > 0) readout.push({ label: 'off scale', value: pile.offScale, decimals: 0 });
 
@@ -342,6 +347,20 @@ export function View({ params, set }: ViewProps<Params>) {
             tickCount={4}
             fixedView
           />
+          {ciShown && (
+            // Pinned under the pile and on its axis, so each interval lines up with the true value.
+            <Plot2D
+              xDomain={pileDomain}
+              yDomain={[0, INTERVALS_SHOWN + 1]}
+              layers={intervalLayers}
+              xLabel="x̄ ± t·s/√n"
+              yLabel={`last ${INTERVALS_SHOWN}`}
+              height={200}
+              margin={PILE_MARGIN}
+              tickCount={4}
+              fixedView
+            />
+          )}
           <Readout items={readout} />
           <Formula>
             <Mark color="highlight">{stat.symbol}</Mark> from one sample of n = {n}
@@ -363,36 +382,12 @@ export function View({ params, set }: ViewProps<Params>) {
         </>
       }
       scrolling={
-        showCI && stat.id === 'mean' ? (
-          <>
-            <div className="note">
-              What “95% confident” claims. Each line is one repeat’s interval, x̄ ± t·s/√n, computed from that sample
-              alone — its own s, not the population’s σ. Green lines contain the true value, red ones miss it. Nothing
-              about a single interval says which it is; only the long run does.
-            </div>
-            <Plot2D
-              xDomain={pileDomain}
-              yDomain={[0, INTERVALS_SHOWN + 1]}
-              layers={intervalLayers}
-              xLabel="x̄ ± t·s/√n"
-              yLabel="last 40 repeats"
-              height={300}
-              margin={PILE_MARGIN}
-              tickCount={4}
-              fixedView
-            />
-            <Readout
-              items={[
-                { label: 'intervals', value: coverage.of, decimals: 0 },
-                { label: 'covered the truth', value: coverage.covered, decimals: 0 },
-                {
-                  label: 'coverage',
-                  value: coverage.of ? `${((100 * coverage.covered) / coverage.of).toFixed(1)}%` : '—',
-                },
-                { label: 'claimed', value: '95.0%', muted: true },
-              ]}
-            />
-          </>
+        ciShown ? (
+          <div className="note">
+            What “95% confident” claims. Each line is one repeat’s interval, x̄ ± t·s/√n, computed from that sample
+            alone — its own s, not the population’s σ. Green lines contain the true value, red ones miss it. Nothing
+            about a single interval says which it is; only the long run does.
+          </div>
         ) : undefined
       }
     />

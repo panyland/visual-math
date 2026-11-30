@@ -12,7 +12,7 @@ import linearTransformations from './linear-transformations';
 import eigenvectors from './eigenvectors';
 import fourSubspaces from './four-subspaces';
 import svdPca from './svd-pca';
-import quadraticForms from './quadratic-forms';
+import hessian from './hessian';
 import parametricCurves from './parametric-curves';
 import vectorFields from './vector-fields';
 import workIntegral from './work-integral';
@@ -25,17 +25,19 @@ import samplingAliasing from './sampling-aliasing';
 import convolution from './convolution';
 import fourier from './fourier';
 import laplace from './laplace';
+import gradientDescent from './gradient-descent';
+import constrainedOptimization from './constrained-optimization';
 
 export const modules: AnyVizModule[] = [
   linearTransformations,
   eigenvectors,
   fourSubspaces,
   svdPca,
-  quadraticForms,
   parametricCurves,
   vectorFields,
   workIntegral,
   fluxIntegral,
+  hessian,
   samplingDistributions,
   jointDistributions,
   linearRegression2d,
@@ -44,4 +46,6 @@ export const modules: AnyVizModule[] = [
   convolution,
   fourier,
   laplace,
+  gradientDescent,
+  constrainedOptimization,
 ];

@@ -30,7 +30,7 @@ const isMean = (p: Record<string, unknown>) => p.statistic === 'mean';
 
 export default defineViz<Params>({
   id: 'sampling-distributions',
-  title: 'Sampling distributions and the CLT',
+  title: 'Sampling and the CLT',
   category: 'Probability',
   blurb:
     'One sample gives one number, and that number is itself random. Draw the sample again and again and the estimates pile up into a distribution of their own — narrower than the population by √n, and normal whatever shape the data came from.',

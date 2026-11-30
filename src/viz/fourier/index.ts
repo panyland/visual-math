@@ -32,7 +32,7 @@ const rebuilding = (p: P) => Boolean(p.rebuild);
 
 export default defineViz<Params>({
   id: 'fourier',
-  title: 'Fourier: probing a signal with sinusoids',
+  title: 'Fourier transform',
   category: 'Signals & Systems',
   blurb:
     'Multiply the signal by a sinusoid and add up the product. Where they rise and fall together the area piles up; where they do not it cancels. Sweep the probe’s frequency and the total answers only at the frequencies the signal is made of.',

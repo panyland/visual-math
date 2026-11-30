@@ -123,6 +123,7 @@ body {
 .sidebar,
 .panel-scroll,
 .stage-scroll,
+.stage,
 .sheet-body {
   overflow-y: auto;
   /* Reserves the lane even when the region is not currently overflowing, so a
@@ -133,6 +134,7 @@ body {
 .sidebar::-webkit-scrollbar,
 .panel-scroll::-webkit-scrollbar,
 .stage-scroll::-webkit-scrollbar,
+.stage::-webkit-scrollbar,
 .sheet-body::-webkit-scrollbar {
   width: 10px;
 }
@@ -140,6 +142,7 @@ body {
 .sidebar::-webkit-scrollbar-track,
 .panel-scroll::-webkit-scrollbar-track,
 .stage-scroll::-webkit-scrollbar-track,
+.stage::-webkit-scrollbar-track,
 .sheet-body::-webkit-scrollbar-track {
   background: transparent;
 }
@@ -147,6 +150,7 @@ body {
 .sidebar::-webkit-scrollbar-thumb,
 .panel-scroll::-webkit-scrollbar-thumb,
 .stage-scroll::-webkit-scrollbar-thumb,
+.stage::-webkit-scrollbar-thumb,
 .sheet-body::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
   border-radius: 6px;
@@ -159,6 +163,7 @@ body {
 .sidebar::-webkit-scrollbar-thumb:hover,
 .panel-scroll::-webkit-scrollbar-thumb:hover,
 .stage-scroll::-webkit-scrollbar-thumb:hover,
+.stage::-webkit-scrollbar-thumb:hover,
 .sheet-body::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
   background-clip: content-box;
@@ -172,6 +177,7 @@ body {
   .sidebar,
   .panel-scroll,
   .stage-scroll,
+  .stage,
   .sheet-body {
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
@@ -254,13 +260,19 @@ body {
   overflow: hidden;
 }
 
+/* The middle column. On a window tall enough for everything it never scrolls,
+   so the plot stays put. When the pinned content cannot fit — a short window,
+   or a module with many toggles on — it scrolls as a last resort, so the
+   readouts and notes at the bottom stay reachable rather than being cut off.
+   The controls live in their own panel, so scrolling here never hides one. */
+
 .stage {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 
 /* The plot and the numbers that read with it. Never scrolls, so the reader can
@@ -295,7 +307,8 @@ body {
   flex-direction: column;
   gap: 12px;
   flex: 0 1 auto;
-  min-height: 0;
+  /* Never squeezed to nothing: when there is no room, the column scrolls instead. */
+  min-height: 140px;
   max-height: 38%;
   /* A rule across the top, so the boundary between what is pinned and what
      scrolls is something the reader can see rather than discover. */
@@ -725,6 +738,92 @@ body {
   font-size: 12px;
   margin-top: 7px;
   max-width: 84ch;
+}
+
+/* 3D plot */
+
+.plot3d-fallback {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Gradient descent: the map fills the pinned column above its strip. */
+
+.stage-pinned > .descent-map {
+  flex: 1 1 0;
+  min-height: 340px;
+}
+
+.descent-map > .plot2d.fill {
+  min-height: 0;
+}
+
+/* Hessian: the slice strip and the curvature rose share a row under the pair. */
+
+.hessian-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 10px;
+}
+
+/* Constrained optimization: the readout and the curvature bars share a row. */
+
+.constrained-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+}
+
+.bend-bars {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  min-width: 340px;
+}
+
+.bend-row {
+  display: grid;
+  grid-template-columns: 136px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+}
+
+.bend-label {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.bend-track {
+  position: relative;
+  height: 10px;
+  background: var(--line);
+  border-radius: 2px;
+}
+
+/* The zero line the bars grow from. */
+.bend-track::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--muted);
+}
+
+.bend-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+}
+
+.bend-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The key sheet: what each mark is and what each symbol means, opened over the

@@ -25,7 +25,7 @@ const oneMode = (p: P) => p.signal === 'mode';
 
 export default defineViz<Params>({
   id: 'laplace',
-  title: 'Laplace: probing with growing and decaying sinusoids',
+  title: 'Laplace transform',
   category: 'Signals & Systems',
   blurb:
     'The Fourier probe, allowed to grow or decay: multiply the signal by e^(−st) and add up the product. Move s over the plane. Where the probe exactly undoes one of the signal’s own modes nothing cancels any more, the sum grows without end, and the response has a pole.',

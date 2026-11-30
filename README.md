@@ -21,9 +21,11 @@ npm run build
 | Vector fields | Arrows, streamlines and particles you drop in; divergence and curl as a colour wash, with a paddle wheel for spin |
 | Work along a curve | ∫ F·dr as the area under F·r′(t) building up while the point walks the curve; the part of F along the path drawn as a projection |
 | Flux across a curve | ∫ F·n ds the same way, with the part of F crossing the curve; net outflow through a closed curve |
-| Sampling distributions and the CLT | An estimate as a random variable: the same experiment repeated until the estimates pile up into a distribution of their own, narrowing by √n and going normal whatever shape the data came from — and the two cases where it does not |
+| The Hessian and curvature | The surface sliced in any direction through a point curves by vᵀHv; the curvature rose shows the eigenvectors as the directions of extreme curvature and the eigenvalues as those curvatures. Bowl, dome, saddle, and the points where the test is silent |
+| Sampling and the CLT | An estimate as a random variable: the same experiment repeated until the estimates pile up into a distribution of their own, narrowing by √n and going normal whatever shape the data came from — and the two cases where it does not |
 | Linear regression | Least squares, the error surface it sits at the bottom of, varying noise, weighting, and three kinds of standard error |
 | Polynomial regression | The bias-variance tradeoff, with training and held-out error side by side |
+| Gradient descent | Gradient descent and momentum on one contour map: the zigzag and the 2/λmax step limit on a stretched bowl, with the error factor per step shown live |
 
 The Fourier and histogram modules were removed to be rebuilt from a different starting
 point. **Their maths is deliberately still here** — `src/core/math/fft.ts` and
@@ -36,7 +38,8 @@ Where this is going.
 
 **2D first.** Every module is drawn in the plane. The 3D views (a regression plane, linear
 maps in a 3D box, integrals as solids and curtains) were removed on 2026-09-21, together with
-three.js. 3D comes back only once the 2D library is complete, as its own pass.
+three.js. three.js returned on 2026-11-26 for constrained optimization, and then the Hessian, where the
+surface's height is what the module is about. Everything that fits in the plane stays in the plane.
 
 Seven categories, declared in `Category` in `src/viz/types.ts`; the
 empty ones render as nothing until they have a module in them.
@@ -57,14 +60,10 @@ First, because every other area draws on it.
   the column space, the null space, rank and nullity, and existence and uniqueness of solutions.
 - ~~**Eigenvectors and the directions left alone**~~ — built, for the 2 × 2. Invariant lines,
   the determinant as an area factor, complex eigenvalues as rotation.
-- **The row space and the left null space** — the remaining two of the four subspaces, and
-  the whole four-subspace picture. `src/core/math/svd.ts` already returns both bases.
-- **SVD and PCA** — any matrix as rotate, scale, rotate. Singular values as the scale factors,
-  rank as how many are non-zero, low-rank approximation. PCA is the same picture pointed at
-  centred data.
-- **Quadratic forms and conditioning** — `xᵀAx` drawn by its level sets, ellipses for a bowl
-  and hyperbolas for a saddle, positive definiteness, eigenvalues as the ellipses'
-  axes, condition number as how stretched it is.
+- ~~**The four subspaces**~~ — built. The row space and null space split the input, the
+  column space and left null space split the output, and each pair meets at right angles.
+- ~~**SVD and PCA**~~ — built. Any 2 × 2 as rotate, stretch, rotate; the singular values turn
+  the unit circle into an ellipse. PCA is the same picture pointed at centred data.
 
 ### Multivariable Calculus
 
@@ -86,7 +85,10 @@ lives in `src/viz/calculus/`.
   the curve-based tabs are settled.
 - **Integrals, in space** — *deferred with the rest of 3D.* Surface integrals, volume
   integrals, the divergence theorem and Stokes.
-- **Local approximation** — Jacobian, Hessian, second-order Taylor in two variables.
+- ~~**The Hessian and curvature**~~ — built, in 3D with a map beside it. The local quadratic
+  model at a point, the slice along any direction with its curvature vᵀHv, the curvature rose,
+  and ∇f(p + d) ≈ ∇f(p) + Hd.
+- **Local approximation** — the Jacobian, and first-order Taylor for maps ℝ² → ℝ².
 
 ### Probability
 
@@ -123,20 +125,27 @@ Built. Still to come:
 
 ### Optimization
 
-- **Gradient descent and its variants** — run on the level-set pictures the other categories
-  already draw. Step size, the zigzag on an ill-conditioned bowl, momentum, Nesterov, RMSProp, Adam,
-  batch against stochastic.
-- **Second-order methods** — Newton's step, and why the Hessian cures the zigzag.
-- **Constrained optimization** — Lagrange multipliers as level sets tangent to the constraint.
+- ~~**Gradient descent**~~ — built, on a contour map with a convergence strip. Step size
+  against 2/λmax, the zigzag on a stretched bowl, momentum, the slow escape from a saddle, and
+  ending in whichever well the start leads to.
+- **More first-order variants** — Nesterov, RMSProp, Adam, batch against stochastic.
+- ~~**Constrained optimization**~~ — built, and the first 3D module since 2D first. The
+  objective is a surface, the constraint a trail lifted onto it, and the trail's height profile
+  φ(s) is drawn underneath. ∇f splits at the walker into λ∇g and the part along the trail, which
+  vanishes at the optimum, and φ″ splits into the surface's curvature along the trail plus the
+  trail's own bend. That sum is the Lagrangian's Hessian along the tangent at a level point.
+  Equality constraints only; inequalities (KKT) are still to come.
 
 ### Signals & Systems
 
 The rebuild of what was deliberately removed, in dependency order.
 
-- **Sampling and aliasing** — Nyquist, and why a 9 Hz tone sampled at 10 Hz looks like 1 Hz.
-- **Convolution** — sliding and flipping, filtering in time, and the convolution theorem.
-- **Fourier series and transform** — rebuilt. The spectrum, Gibbs, and Fourier as a change of
-  basis.
+- ~~**Sampling and aliasing**~~ — built. Every frequency folds into [0, fs/2]; a 9 Hz tone
+  sampled at 10 Hz traces out 1 Hz.
+- ~~**Convolution**~~ — built. Flip, slide, multiply, take the area. The same operation adds
+  random variables and becomes multiplication in frequency.
+- ~~**Fourier transform**~~ — built, as probing the signal with sinusoids: the total answers only
+  at the frequencies the signal is made of.
 - ~~**Laplace and the s-plane**~~ — built, as the Fourier probe allowed to grow or decay. Drag
   s = σ + jω over the plane and the strip, the running arrow and the slice along ω all follow;
   poles are where the probe undoes one of the signal's own modes, the region of convergence is

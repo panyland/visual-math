@@ -17,7 +17,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { palette } from '../color';
 import { type AxesOptions, drawAxes } from './axes';
 import { type Layer, drawLayer } from './layers';
-import { nearestPoint } from './hit';
+import { handleLayers, nearestPoint } from './hit';
 import {
   type Viewport,
   applyEqualAspect,
@@ -60,6 +60,11 @@ const CLICK_SLOP = 4;
 
 interface DragState {
   mode: 'point' | 'pan';
+  /**
+   * Point mode: which handle, as a position in `handleLayers(layers)`, not a
+   * raw layer index, so layers added or dropped mid-drag cannot steal it.
+   * Pan mode: -1 pans, -2 is a fixed view that only listens for a click.
+   */
   layerIndex: number;
   pointIndex: number;
   startX: number;
@@ -91,6 +96,7 @@ export function Plot2D({
   // computed from the range actually on screen.
   const [override, setOverride] = useState<{ x: [number, number]; y: [number, number] } | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  // `layer` is a handle position, as in DragState.
   const [hovered, setHovered] = useState<{ layer: number; point: number } | null>(null);
 
   // A module that changes its own domains should win over a stale pan.
@@ -170,8 +176,9 @@ export function Plot2D({
         v.height - v.margin.top - v.margin.bottom,
       );
       ctx.clip();
+      const hoveredLayer = hovered ? handleLayers(layers)[hovered.layer] : -1;
       layers.forEach((layer, i) => {
-        if (layer.kind === 'points' && hovered?.layer === i && hovered.point >= 0) {
+        if (layer.kind === 'points' && hoveredLayer === i && hovered && hovered.point >= 0) {
           drawLayer(ctx, v, { ...layer, highlighted: hovered.point }, dpr);
         } else {
           drawLayer(ctx, v, layer, dpr);
@@ -202,14 +209,15 @@ export function Plot2D({
    * `arrow`. An arrow reports `pointIndex` of -1, since it has only one.
    */
   const findDraggable = (v: Viewport, px: number, py: number) => {
-    for (let i = layers.length - 1; i >= 0; i--) {
-      const l = layers[i];
-      if (l.kind === 'points' && l.draggable && l.onDrag) {
+    const handles = handleLayers(layers);
+    for (let h = handles.length - 1; h >= 0; h--) {
+      const l = layers[handles[h]];
+      if (l.kind === 'points') {
         const hit = nearestPoint(v, l.xs, l.ys, px, py);
-        if (hit) return { layerIndex: i, pointIndex: hit.index };
-      } else if (l.kind === 'arrow' && l.draggable && l.onDrag) {
+        if (hit) return { layerIndex: h, pointIndex: hit.index };
+      } else if (l.kind === 'arrow') {
         const hit = nearestPoint(v, [l.x2], [l.y2], px, py, 14);
-        if (hit) return { layerIndex: i, pointIndex: -1 };
+        if (hit) return { layerIndex: h, pointIndex: -1 };
       }
     }
     return null;
@@ -247,7 +255,7 @@ export function Plot2D({
     if (drag) {
       if (Math.hypot(px - drag.startX, py - drag.startY) > CLICK_SLOP) drag.moved = true;
       if (drag.mode === 'point') {
-        const layer = layers[drag.layerIndex];
+        const layer = layers[handleLayers(layers)[drag.layerIndex]];
         if (layer?.kind === 'points' && layer.onDrag) {
           layer.onDrag(drag.pointIndex, toDataX(v, px), toDataY(v, py));
         } else if (layer?.kind === 'arrow' && layer.onDrag) {

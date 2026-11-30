@@ -28,7 +28,7 @@ const outX = (p: P) => p.out === 'x';
 
 export default defineViz<Params>({
   id: 'joint-distributions',
-  title: 'Joint, marginal and conditional distributions',
+  title: 'Joint distributions',
   category: 'Probability',
   blurb:
     'Slice the joint density along a line and add up what the slice holds: that area is the marginal at that point. Move the slice and the marginal is traced out. Divide the slice by its area and you have the conditional distribution.',
